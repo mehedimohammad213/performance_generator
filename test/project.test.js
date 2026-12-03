@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { fixture, grpcFixture } from '../examples/local-server.js';
+import { compare } from '../src/compare.js';
+import { generate } from '../src/generator.js';
+import { profiles } from '../src/profiles.js';
+import { mqttFixture } from './mqtt-fixture.js';
+
+const exec = promisify(execFile);
+const binary = process.env.K6_BINARY ?? 'k6';
+let k6Available;
+try {
+  execFileSync(binary, ['version'], { stdio: 'ignore' });
+  k6Available = true;
+} catch {
+  k6Available = false;
+}
+
+async function temp(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'perf-generator-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+async function listen(t, server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return server.address().port;
+}
+
+async function run(t, casePath, env, settings) {
+  const directory = await temp(t);
+  const report = join(directory, 'report.json');
+  const script = await generate(casePath, join(directory, 'generated.js'), settings);
+  const result = await exec(binary, ['run', '--quiet', '--no-usage-report', script], {
+    env: { ...process.env, ...env, PERF_REPORT: report }, timeout: 35000,
+  });
+  return { result, report: JSON.parse(await readFile(report, 'utf8')) };
+}
+
+test('generates every load profile and validates scripts with k6 when installed', async (t) => {
+  const directory = await temp(t);
+  for (const profile of Object.keys(profiles)) {
+    const script = await generate('examples/commerce.json', join(directory, profile + '.js'), {
+      scenario: 'checkout', profile,
+    });
+    const code = await readFile(script, 'utf8');
+    assert.match(code, new RegExp(profiles[profile].executor));
+    if (k6Available) await exec(binary, ['inspect', script]);
+  }
+});
+
+test('runs an authenticated HTTP workflow with polling, typed input and metrics', { skip: !k6Available }, async (t) => {
+  const port = await listen(t, fixture());
+  const { report } = await run(t, 'examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, {
+    scenario: 'checkout', once: true,
+  });
+  assert.equal(report.metrics.perf_transaction_successes.count, 1);
+  assert.equal(report.metrics.perf_transaction_failed.rate, 0);
+  assert.ok(report.metrics.perf_sample_order_polls.max >= 1);
+});
+
+test('executes shortened versions of all six load profiles', { skip: !k6Available }, async (t) => {
+  const port = await listen(t, fixture());
+  const directory = await temp(t);
+  const path = join(directory, 'load-profiles.json');
+  const stages = [{ duration: '1s', target: 1 }];
+  const workloads = {
+    load: { vus: 1, duration: '1s' },
+    stress: { startVUs: 1, stages },
+    spike: { startVUs: 1, stages },
+    soak: { vus: 1, duration: '1s' },
+    breakpoint: { startVUs: 1, stages },
+  };
+  await writeFile(path, JSON.stringify({ name: 'load-profiles', scenarios: { api: {
+    workloads,
+    steps: [
+      { name: 'ready', kind: 'http', url: '{{env.BASE_URL}}/ready' },
+      { name: 'pace', kind: 'sleep', seconds: 0.05 },
+    ],
+  } } }));
+  for (const profile of Object.keys(profiles)) {
+    const { report } = await run(t, path, { BASE_URL: 'http://127.0.0.1:' + port }, { profile });
+    assert.ok(report.metrics.perf_transaction_successes.count >= 1, profile);
+  }
+});
+
+test('runs file upload, websocket and unary gRPC together', { skip: !k6Available }, async (t) => {
+  const port = await listen(t, fixture());
+  const grpcPort = await listen(t, grpcFixture());
+  const { report } = await run(t, 'examples/protocols.json', {
+    BASE_URL: 'http://127.0.0.1:' + port,
+    WS_URL: 'ws://127.0.0.1:' + port + '/echo',
+    GRPC_ADDRESS: '127.0.0.1:' + grpcPort,
+  });
+  assert.equal(report.metrics.perf_transaction_successes.count, 3);
+  assert.equal(report.metrics.ws_msgs_received.count, 1);
+  assert.ok(report.metrics.grpc_req_duration.max >= 0);
+});
+
+test('runs browser journey and API workflow in one report', {
+  skip: !k6Available || !process.env.K6_BROWSER_EXECUTABLE_PATH,
+}, async (t) => {
+  const port = await listen(t, fixture());
+  const { report } = await run(t, 'examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, { once: true });
+  assert.equal(report.metrics.perf_transaction_successes.count, 2);
+  assert.ok(report.metrics.browser_web_vital_lcp || report.metrics.browser_http_req_duration);
+});
+
+test('round-trips MQTT telemetry through the extension adapter', {
+  skip: !k6Available || !process.env.PERF_TEST_MQTT,
+}, async (t) => {
+  const port = await listen(t, mqttFixture());
+  const { report } = await run(t, 'examples/mqtt.json', { MQTT_BROKER: 'mqtt://127.0.0.1:' + port });
+  assert.equal(report.metrics.perf_transaction_successes.count, 1);
+  assert.ok(report.metrics.perf_sample_delivery_ms.max >= 0);
+});
+
+test('CLI runs a case, persists a report and compares it', { skip: !k6Available }, async (t) => {
+  const port = await listen(t, fixture());
+  const directory = await temp(t);
+  const script = join(directory, 'script.js');
+  const report = join(directory, 'report.json');
+  await exec(process.execPath, ['src/cli.js', 'run', 'examples/commerce.json', '--scenario', 'checkout',
+    '--once', '--out', script, '--report', report], {
+    env: { ...process.env, BASE_URL: 'http://127.0.0.1:' + port },
+  });
+  const result = await exec(process.execPath, ['src/cli.js', 'compare', report, report]);
+  assert.equal(JSON.parse(result.stdout).passed, true);
+});
+
+test('returns nonzero k6 exit code when assertions breach thresholds', { skip: !k6Available }, async (t) => {
+  const port = await listen(t, fixture());
+  const directory = await temp(t);
+  const path = join(directory, 'invalid-expect.json');
+  await writeFile(path, JSON.stringify({ name: 'expected-failure', scenarios: { api: { steps: [{
+    name: 'assert', kind: 'http', url: '{{env.BASE_URL}}/metrics',
+    expect: [{ path: 'json.missing', op: 'exists' }],
+  }] } } }));
+  await assert.rejects(run(t, path, { BASE_URL: 'http://127.0.0.1:' + port }), (error) => error.code === 99);
+});
+
+test('comparison fails regressions and missing metrics', () => {
+  const rules = [{ metric: 'latency', stat: 'p(95)', direction: 'lower', relative: 0.1 }];
+  const report = (value) => ({ metrics: { latency: { 'p(95)': value } } });
+  assert.equal(compare(report(100), report(110), rules).passed, true);
+  assert.equal(compare(report(100), report(111), rules).passed, false);
+  assert.equal(compare(report(100), { metrics: {} }, rules).passed, false);
+});
+
+test('rejects an unknown scenario before emitting script', async (t) => {
+  const directory = await temp(t);
+  await assert.rejects(generate(resolve('examples/commerce.json'), join(directory, 'out.js'),
+    { scenario: 'missing' }), /Unknown scenario/);
+});

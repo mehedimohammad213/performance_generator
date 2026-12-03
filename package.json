@@ -1,0 +1,12 @@
+{
+  "name": "performt-ance-tesgenerator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "perf": "node src/cli.js",
+    "web": "node src/web.js",
+    "test": "node --test test/project.test.js"
+  }
+}

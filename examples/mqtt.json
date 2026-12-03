@@ -1,0 +1,17 @@
+{
+  "name": "iot-mqtt",
+  "objectives": ["real-time-iot", "queue-stream", "reconnect-storm", "end-to-end"],
+  "adapters": { "mqtt": "adapters/mqtt.js" },
+  "scenarios": {
+    "telemetry": {
+      "steps": [{
+        "name": "telemetry-roundtrip", "kind": "adapter", "adapter": "mqtt",
+        "input": {
+          "broker": "{{env.MQTT_BROKER}}", "topic": "perf/{{run.id}}/{{run.scenario}}/{{run.iteration}}",
+          "payload": { "temperature": 21 }, "timeoutMs": 5000, "qos": 1
+        },
+        "sample": { "delivery_ms": "elapsedMs" }
+      }]
+    }
+  }
+}

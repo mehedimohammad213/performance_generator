@@ -1,0 +1,8 @@
+syntax = "proto3";
+package demo;
+service Echo {
+  rpc Send (Message) returns (Message);
+}
+message Message {
+  string text = 1;
+}

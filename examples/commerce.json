@@ -1,0 +1,53 @@
+{
+  "name": "commerce-checkout",
+  "objectives": ["api", "browser", "hybrid", "end-to-end", "capacity", "concurrency", "baseline", "regression"],
+  "data": [{ "sku": "mug", "quantity": 1 }, { "sku": "tea", "quantity": 2 }],
+  "scenarios": {
+    "checkout": {
+      "profile": "load",
+      "workload": { "executor": "constant-arrival-rate", "rate": 5, "timeUnit": "1s", "duration": "30s", "preAllocatedVUs": 5, "maxVUs": 15 },
+      "thresholds": { "perf_transaction_duration": ["p(95)<1000"], "dropped_iterations": ["count==0"] },
+      "steps": [
+        {
+          "name": "start-order",
+          "kind": "http",
+          "method": "POST",
+          "url": "{{env.BASE_URL}}/jobs",
+          "headers": { "Authorization": "Bearer {{setup.session.json.token}}", "Idempotency-Key": "{{run.id}}-{{run.scenario}}-{{run.iteration}}" },
+          "json": "{{row}}",
+          "statuses": [202],
+          "expect": [{ "path": "json.id", "op": "exists" }]
+        },
+        {
+          "name": "wait-for-order",
+          "kind": "poll",
+          "url": "{{env.BASE_URL}}/jobs/{{steps.start-order.json.id}}",
+          "timeoutMs": 5000,
+          "intervalMs": 100,
+          "expect": [{ "path": "json.state", "value": "done" }],
+          "sample": { "order_polls": "attempts" }
+        }
+      ]
+    },
+    "storefront": {
+      "profile": "load",
+      "workload": { "vus": 1, "duration": "25s" },
+      "thresholds": { "browser_web_vital_lcp": ["p(95)<2500"] },
+      "steps": [
+        {
+          "name": "view-store",
+          "kind": "browser",
+          "actions": [
+            { "do": "goto", "url": "{{env.BASE_URL}}/" },
+            { "do": "click", "selector": "#buy" },
+            { "do": "text", "selector": "#status", "saveAs": "status" }
+          ],
+          "expect": [{ "path": "values.status", "value": "Added" }]
+        }
+      ]
+    }
+  },
+  "setup": [
+    { "name": "session", "kind": "http", "method": "POST", "url": "{{env.BASE_URL}}/session", "expect": [{ "path": "json.token", "op": "exists" }] }
+  ]
+}

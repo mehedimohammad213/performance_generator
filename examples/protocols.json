@@ -1,0 +1,29 @@
+{
+  "name": "protocols",
+  "objectives": ["api", "real-time-iot", "reconnect-storm", "file-transfer"],
+  "grpc": { "echo": { "files": ["echo.proto"] } },
+  "files": { "upload": "echo.proto" },
+  "scenarios": {
+    "websocket": {
+      "steps": [{
+        "name": "echo", "kind": "websocket", "url": "{{env.WS_URL}}", "send": { "text": "hello" },
+        "waitForMessage": true, "expect": [{ "path": "json.text", "value": "hello" }],
+        "sample": { "message_ms": "messageMs" }
+      }]
+    },
+    "grpc": {
+      "steps": [{
+        "name": "echo", "kind": "grpc", "client": "echo", "address": "{{env.GRPC_ADDRESS}}",
+        "rpc": "demo.Echo/Send", "connect": { "plaintext": true }, "message": { "text": "hello" },
+        "expect": [{ "path": "json.text", "value": "hello" }]
+      }]
+    },
+    "file": {
+      "steps": [{
+        "name": "upload", "kind": "http", "method": "POST", "url": "{{env.BASE_URL}}/upload",
+        "upload": { "file": "upload", "field": "file", "filename": "echo.proto" },
+        "expect": [{ "path": "json.bytes", "op": "gt", "value": 100 }]
+      }]
+    }
+  }
+}

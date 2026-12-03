@@ -1,0 +1,5 @@
+[
+  { "metric": "perf_transaction_duration", "stat": "p(95)", "direction": "lower", "relative": 0.1, "absolute": 10 },
+  { "metric": "perf_transaction_failed", "stat": "rate", "direction": "lower", "absolute": 0.005 },
+  { "metric": "perf_transaction_successes", "stat": "rate", "direction": "higher", "relative": 0.1 }
+]

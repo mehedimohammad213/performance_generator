@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#151528">
+    <title>k6 Workbench</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="frame bar">
+        <div class="brand"><span class="mark">k6</span> Workbench</div>
+        <div class="connection"><span></span> Local runner</div>
+      </div>
+    </header>
+    <main class="frame">
+      <div class="intro">
+        <h1>API performance test</h1>
+        <p>Configure an HTTP request, apply a load profile, and review the k6 results.</p>
+      </div>
+      <div class="workspace">
+        <section class="panel configuration" aria-labelledby="configuration">
+          <div class="panel-head">
+            <div><h2 id="configuration">Test configuration</h2><p>Set the target, workload, and pass criteria.</p></div>
+            <button class="text-button" id="example" type="button">Use demo</button>
+          </div>
+          <form id="test-form">
+            <fieldset>
+              <legend>Request</legend>
+              <label for="url">Endpoint URL</label>
+              <div class="endpoint">
+                <select id="method" name="method" aria-label="HTTP method">
+                  <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+                </select>
+                <input id="url" name="url" type="url" placeholder="https://api.example.com/health" required>
+              </div>
+              <details>
+                <summary>Request headers and body</summary>
+                <div class="extended">
+                  <label for="headers">Headers <span class="muted">JSON</span></label>
+                  <textarea id="headers" name="headers" rows="3" placeholder='{"Authorization": "Bearer …"}' spellcheck="false"></textarea>
+                  <label for="body">Body</label>
+                  <textarea id="body" name="body" rows="3" placeholder='{"example": true}' spellcheck="false"></textarea>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset>
+              <legend>Workload</legend>
+              <label for="profile">Load profile</label>
+              <select id="profile" name="profile" aria-describedby="profile-description">
+                <option value="smoke">Smoke test</option><option value="load">Average load</option><option value="stress">Stress test</option>
+                <option value="spike">Spike test</option><option value="soak">Soak test</option><option value="breakpoint">Breakpoint test</option>
+              </select>
+              <p class="help" id="profile-description"></p>
+              <div class="fields">
+                <div><label for="users">Virtual users</label><input id="users" name="users" type="number" value="1" min="1" max="100" required></div>
+                <div><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" value="15" min="5" max="14400" required></div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Pass criteria</legend>
+              <div class="fields criteria">
+                <div><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
+                <div><label for="p95">P95 limit <span class="muted">ms</span></label><input id="p95" name="p95" type="number" value="500" min="1" max="60000" required></div>
+                <div><label for="errorRate">Max failures <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" value="1" step="0.01" min="0" max="100" required></div>
+              </div>
+            </fieldset>
+            <div class="actions">
+              <button id="run" class="primary" type="submit"><span class="play" aria-hidden="true"></span> Run test</button>
+              <button id="cancel" class="secondary" type="button" hidden>Cancel run</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel results" aria-labelledby="results">
+          <div class="panel-head result-head">
+            <div><h2 id="results">Run results</h2><p id="run-detail">Your latest k6 execution</p></div>
+            <div class="result-actions">
+              <button class="secondary" id="download" type="button" disabled>Download JSON</button>
+            </div>
+          </div>
+          <div class="status-line">
+            <span class="badge idle" id="run-status" role="status" aria-live="polite">Ready</span>
+            <span id="elapsed" class="time"></span>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>Requests</span><strong id="requests">—</strong><small id="request-rate">Total sent</small></div>
+            <div class="metric"><span>P95 latency</span><strong id="latency">—</strong><small>HTTP request duration</small></div>
+            <div class="metric"><span>Failure rate</span><strong id="errors">—</strong><small>Failed transactions</small></div>
+          </div>
+          <section class="chart-panel" aria-labelledby="latency-trend">
+            <div class="chart-head"><h3 id="latency-trend">Latency over time</h3><span><i></i> Average</span></div>
+            <div class="plot">
+              <canvas id="chart" role="img" aria-label="Average HTTP request duration over time in milliseconds"></canvas>
+              <div class="plot-message" id="plot-message">
+                <div class="chart-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+                <strong>No run data yet</strong>
+                <span>Run a test to see request latency here.</span>
+              </div>
+            </div>
+          </section>
+          <section class="thresholds" aria-labelledby="threshold-heading">
+            <h3 id="threshold-heading">Thresholds</h3>
+            <div id="thresholds"><p>Pass and fail checks appear here after a run.</p></div>
+          </section>
+          <p class="error-message" id="run-error" role="alert" hidden></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

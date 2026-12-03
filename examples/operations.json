@@ -1,0 +1,39 @@
+{
+  "name": "platform-operations",
+  "objectives": ["autoscaling", "resource-efficiency", "failover", "recovery", "dependency-degradation", "backpressure", "multi-tenant-isolation", "database-storage", "geographic-network"],
+  "thresholds": { "perf_transaction_failed": ["rate<0.05"] },
+  "scenarios": {
+    "foreground": {
+      "profile": "load",
+      "workload": { "executor": "constant-arrival-rate", "rate": 10, "timeUnit": "1s", "duration": "30s", "preAllocatedVUs": 5, "maxVUs": 20 },
+      "tags": { "tenant": "foreground" },
+      "thresholds": { "perf_transaction_duration": ["p(95)<500"], "dropped_iterations": ["count==0"] },
+      "steps": [{ "name": "tenant-query", "kind": "http", "url": "{{env.BASE_URL}}/metrics", "headers": { "X-Tenant": "foreground" } }]
+    },
+    "background": {
+      "profile": "load",
+      "workload": { "executor": "constant-arrival-rate", "rate": 20, "timeUnit": "1s", "duration": "20s", "startTime": "5s", "preAllocatedVUs": 8, "maxVUs": 20 },
+      "tags": { "tenant": "background" },
+      "steps": [{ "name": "tenant-query", "kind": "http", "url": "{{env.BASE_URL}}/metrics", "headers": { "X-Tenant": "background" } }]
+    },
+    "observe": {
+      "profile": "load",
+      "workload": { "executor": "constant-arrival-rate", "rate": 1, "timeUnit": "1s", "duration": "30s", "preAllocatedVUs": 2 },
+      "steps": [{
+        "name": "resource-sample", "kind": "http", "url": "{{env.METRICS_URL}}",
+        "sample": { "rss_bytes": "json.memoryBytes", "queue_depth": "json.queued" }
+      }]
+    },
+    "recover": {
+      "profile": "smoke",
+      "workload": { "startTime": "10s" },
+      "thresholds": { "perf_transaction_duration": ["p(95)<10000"] },
+      "steps": [{
+        "name": "wait-until-ready", "kind": "poll", "url": "{{env.RECOVERY_URL}}",
+        "timeoutMs": 15000, "intervalMs": 250,
+        "expect": [{ "path": "json.ready", "value": true }],
+        "sample": { "recovery_probe_attempts": "attempts" }
+      }]
+    }
+  }
+}
