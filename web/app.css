@@ -127,7 +127,15 @@ select {
   background-repeat: no-repeat;
 }
 textarea { resize: none; min-height: 88px; font: 13px/1.45 var(--mono); }
-input:focus, select:focus, textarea:focus, button:focus-visible, summary:focus-visible { outline: 2px solid #8675ef; outline-offset: 1px; }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: #8675ef;
+  box-shadow: inset 0 0 0 1px #8675ef;
+}
+button:focus-visible, summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #8675ef55;
+}
 details { position: relative; margin-top: 10px; }
 summary { width: fit-content; cursor: pointer; color: var(--accent-dark); font-weight: 600; font-size: 13px; padding: 2px 0; }
 details[open] .extended {
