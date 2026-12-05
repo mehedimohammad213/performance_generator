@@ -290,31 +290,58 @@ button:disabled { cursor: default; opacity: .49; }
 .primary:hover:not(:disabled) { background: var(--accent-dark); }
 .play { width: 0; height: 0; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .spinner {
-  display: none;
-  width: 14px;
-  height: 14px;
-  border: 2px solid #ffffff55;
-  border-top-color: #fff;
+  width: 36px;
+  height: 36px;
+  border: 3px solid #cfc8f8;
+  border-top-color: #6a50df;
   border-radius: 50%;
   animation: spin .7s linear infinite;
 }
-.spinner.large {
-  width: 22px;
-  height: 22px;
-  border-color: #cfc8f8;
-  border-top-color: #6a50df;
-  margin-bottom: 4px;
-}
-.primary.is-loading .play { display: none; }
-.primary.is-loading .spinner { display: inline-block; }
-.plot-message.is-loading .chart-icon { display: none; }
-.plot-message.is-loading .spinner.large { display: block; }
+.primary.is-running .play { display: none; }
 .form-locked .form-body,
 .form-locked .criteria,
 .panel-head .text-button:disabled { opacity: .72; }
 .form-locked .form-body,
 .form-locked .criteria { pointer-events: none; }
-.loading-note { color: #5143b6; font-weight: 550; margin: 8px 0 0; -webkit-line-clamp: 1; }
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  background: #f3f4faa6;
+  pointer-events: none;
+}
+.page-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 28px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px #231d5030;
+}
+.page-loader-card { pointer-events: auto; }
+.page-loader-card .spinner { margin-bottom: 8px; }
+.page-loader-card strong { font-size: 16px; letter-spacing: -.02em; }
+.page-loader-card span { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.page-loader-card .secondary { width: 100%; min-height: 40px; margin-top: 12px; }
+#cancel,
+#close-report {
+  border-color: #d23b52;
+  background: #d23b52;
+  color: #fff;
+  font-size: 14px;
+}
+#cancel:hover:not(:disabled),
+#close-report:hover:not(:disabled) { background: #b82e43; border-color: #b82e43; }
+#cancel:disabled,
+#close-report:disabled { opacity: .72; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .secondary { border: 1px solid #dcdff0; background: #fafaff; color: #393454; font-size: 13px; }
 .result-head { padding-bottom: 8px; }

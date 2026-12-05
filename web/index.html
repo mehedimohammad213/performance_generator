@@ -96,12 +96,9 @@
               <div class="actions">
                 <button id="run" class="primary" type="submit">
                   <span class="play" aria-hidden="true"></span>
-                  <span class="spinner" aria-hidden="true"></span>
                   <span id="run-label">Run test</span>
                 </button>
-                <button id="cancel" class="secondary" type="button" hidden>Cancel run</button>
               </div>
-              <p class="help loading-note" id="loading-note" hidden>Test is running. Configuration stays locked until it finishes or you cancel.</p>
             </div>
           </form>
         </section>
@@ -129,7 +126,6 @@
               <canvas id="chart" role="img" aria-label="Average HTTP request duration over time in milliseconds"></canvas>
               <div class="plot-message" id="plot-message">
                 <div class="chart-icon" aria-hidden="true"><i></i><i></i><i></i></div>
-                <div class="spinner large" aria-hidden="true"></div>
                 <strong>No run data yet</strong>
                 <span>Run a test to see request latency here.</span>
               </div>
@@ -156,6 +152,14 @@
         <p class="drawer-empty">Run a test to see pass, fail, and threshold details here.</p>
       </div>
     </aside>
+    <div class="page-loader" id="page-loader" hidden>
+      <div class="page-loader-card" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <strong id="loader-title">Test is running</strong>
+        <span id="loader-detail">Configuration stays locked until it finishes or you cancel.</span>
+        <button class="secondary" id="cancel" type="button">Cancel run</button>
+      </div>
+    </div>
     <div class="prompt-backdrop" id="busy-backdrop" hidden></div>
     <div class="prompt" id="busy-prompt" role="alertdialog" aria-modal="true" aria-labelledby="busy-title" aria-describedby="busy-message" hidden>
       <p class="drawer-kicker">Conflict</p>

@@ -137,22 +137,42 @@ function setControlsDisabled(disabled) {
   for (const button of routeList.querySelectorAll('[data-remove]')) button.disabled = disabled;
 }
 
+function setLoader(mode) {
+  const canceling = mode === 'canceling';
+  byId('loader-title').textContent = canceling ? 'Canceling run' : 'Test is running';
+  byId('loader-detail').textContent = canceling
+    ? 'Stopping the test. This page stays locked until the runner is free.'
+    : 'Configuration stays locked until it finishes or you cancel.';
+  const cancel = byId('cancel');
+  cancel.disabled = canceling;
+  cancel.textContent = canceling ? 'Canceling…' : 'Cancel run';
+}
+
 function setRunning(active) {
   running = active;
   form.classList.toggle('form-locked', active);
-  byId('run').classList.toggle('is-loading', active);
+  byId('run').classList.toggle('is-running', active);
   byId('run-label').textContent = active ? 'Running…' : 'Run test';
-  byId('loading-note').hidden = !active;
-  byId('cancel').hidden = !active;
-  byId('plot-message').classList.toggle('is-loading', active);
+  byId('page-loader').hidden = !active;
   if (active) {
+    setLoader('running');
     setControlsDisabled(true);
-    byId('cancel').disabled = false;
     byId('run').disabled = true;
   } else {
     setControlsDisabled(false);
     byId('run').disabled = false;
     updateForm();
+  }
+}
+
+async function waitUntilIdle() {
+  const deadline = performance.now() + 20000;
+  while (performance.now() < deadline) {
+    try {
+      const response = await fetch('/api/status');
+      if (response.ok && !(await response.json()).busy) return;
+    } catch { /* the runner may still be shutting down */ }
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
 }
 
@@ -264,10 +284,9 @@ function draw() {
   context.fill();
 }
 
-function emptyPlot(title, text, loading = false) {
+function emptyPlot(title, text) {
   const message = byId('plot-message');
   message.hidden = false;
-  message.classList.toggle('is-loading', loading);
   message.querySelector('strong').textContent = title;
   message.querySelector('span').textContent = text;
 }
@@ -622,7 +641,7 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   clearResults();
-  emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.', true);
+  emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.');
   state('Running', 'running');
   byId('run-detail').textContent = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
   setRunning(true);
@@ -645,6 +664,10 @@ form.addEventListener('submit', async (event) => {
     show(data, settings);
   } catch (error) {
     if (error.name === 'AbortError') {
+      setLoader('canceling');
+      state('Canceling', 'running');
+      byId('run-label').textContent = 'Canceling…';
+      await waitUntilIdle();
       state('Canceled', 'idle');
       emptyPlot('Run canceled', 'Start another test when you’re ready.');
     } else {
@@ -685,7 +708,13 @@ document.addEventListener('keydown', (event) => {
   }
   if (byId('report-drawer').classList.contains('is-open')) setDrawer(false);
 });
-byId('cancel').addEventListener('click', () => controller?.abort());
+byId('cancel').addEventListener('click', () => {
+  if (!controller || byId('cancel').disabled) return;
+  setLoader('canceling');
+  state('Canceling', 'running');
+  byId('run-label').textContent = 'Canceling…';
+  controller.abort();
+});
 byId('example').addEventListener('click', () => { if (!running) demo(); });
 byId('add-route').addEventListener('click', () => {
   if (running) return;
