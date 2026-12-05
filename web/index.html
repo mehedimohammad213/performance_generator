@@ -82,16 +82,16 @@
                 </div>
               </fieldset>
               </div>
+            </div>
+            <div class="form-footer">
               <fieldset class="criteria">
                 <legend>Pass criteria</legend>
-                <div class="fields criteria">
+                <div class="fields criteria-fields">
                   <div><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
                   <div><label for="p95">P95 limit <span class="muted">ms</span></label><input id="p95" name="p95" type="number" value="500" min="1" max="60000" required></div>
                   <div><label for="errorRate">Max failures <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" value="1" step="0.01" min="0" max="100" required></div>
                 </div>
               </fieldset>
-            </div>
-            <div class="form-footer">
               <div class="actions">
                 <button id="run" class="primary" type="submit">
                   <span class="play" aria-hidden="true"></span>
