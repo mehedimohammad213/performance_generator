@@ -108,6 +108,7 @@
           <div class="panel-head result-head">
             <h2 id="results">Run results</h2>
             <div class="result-actions">
+              <button class="secondary" id="open-report" type="button" disabled>Log / Report</button>
               <button class="secondary" id="download" type="button" disabled>Download JSON</button>
             </div>
           </div>
@@ -141,5 +142,18 @@
         </section>
       </div>
     </main>
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="report-drawer" aria-labelledby="report-drawer-title" aria-hidden="true" hidden>
+      <div class="drawer-head">
+        <div>
+          <p class="drawer-kicker">Run log</p>
+          <h2 id="report-drawer-title">Log / Report</h2>
+        </div>
+        <button class="secondary" id="close-report" type="button" aria-label="Close report">Close</button>
+      </div>
+      <div class="drawer-body" id="report-content">
+        <p class="drawer-empty">Run a test to see pass, fail, and threshold details here.</p>
+      </div>
+    </aside>
   </body>
 </html>

@@ -280,9 +280,201 @@ function clearResults() {
   byId('latency').textContent = '—';
   byId('errors').textContent = '—';
   byId('download').disabled = true;
+  byId('open-report').disabled = true;
   byId('run-error').hidden = true;
   byId('thresholds').replaceChildren();
+  renderReport();
   draw();
+}
+
+function collectChecks(node, list = []) {
+  if (!node || typeof node !== 'object') return list;
+  const checks = node.checks;
+  if (Array.isArray(checks)) {
+    for (const check of checks) list.push(check);
+  } else if (checks && typeof checks === 'object') {
+    for (const check of Object.values(checks)) list.push(check);
+  }
+  const groups = node.groups;
+  if (Array.isArray(groups)) {
+    for (const group of groups) collectChecks(group, list);
+  } else if (groups && typeof groups === 'object') {
+    for (const group of Object.values(groups)) collectChecks(group, list);
+  }
+  return list;
+}
+
+function checkOutcome(check) {
+  const passes = Number(check.passes ?? check.passes_count ?? 0);
+  const fails = Number(check.fails ?? check.fails_count ?? 0);
+  if (fails > 0) return { label: 'Fail', tone: 'failed', passes, fails };
+  if (passes > 0) return { label: 'Pass', tone: 'passed', passes, fails };
+  return { label: 'Skipped', tone: 'idle', passes, fails };
+}
+
+function checkReason(name, outcome) {
+  if (outcome.tone === 'passed') return '';
+  if (outcome.tone === 'idle') {
+    return 'This check never ran. An earlier step likely failed and stopped the workflow.';
+  }
+  if (/runtime error$/i.test(name)) {
+    return 'The step threw a runtime error (template, network, adapter, or browser action).';
+  }
+  if (/assertion\s+\d+$/i.test(name)) {
+    return 'An expect assertion did not match the response.';
+  }
+  if (/sampled\s+/i.test(name)) {
+    return 'A sampled metric path was missing or not numeric.';
+  }
+  if (/succeeded$/i.test(name)) {
+    return 'The step returned ok: false (unexpected status, timeout, or protocol failure).';
+  }
+  return 'Check failed during the run.';
+}
+
+function metricLine(label, text) {
+  const row = document.createElement('div');
+  row.className = 'report-meta-row';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const strong = document.createElement('strong');
+  strong.textContent = text;
+  row.append(name, strong);
+  return row;
+}
+
+function reportRow(name, outcome, reason) {
+  const row = document.createElement('div');
+  row.className = 'report-row';
+  const main = document.createElement('div');
+  main.className = 'report-main';
+  const title = document.createElement('span');
+  title.textContent = name;
+  main.append(title);
+  if (Number.isFinite(outcome.passes) || Number.isFinite(outcome.fails)) {
+    const counts = document.createElement('span');
+    counts.className = 'counts';
+    counts.textContent = (outcome.passes ?? 0) + ' pass · ' + (outcome.fails ?? 0) + ' fail';
+    main.append(counts);
+  }
+  const badge = document.createElement('span');
+  badge.className = 'badge ' + outcome.tone;
+  badge.textContent = outcome.label;
+  row.append(main, badge);
+  if (reason) {
+    const detail = document.createElement('div');
+    detail.className = 'reason';
+    detail.textContent = reason;
+    row.append(detail);
+  }
+  return row;
+}
+
+function section(title, nodes) {
+  const block = document.createElement('section');
+  block.className = 'report-section';
+  const heading = document.createElement('h3');
+  heading.textContent = title;
+  block.append(heading, ...nodes);
+  return block;
+}
+
+function renderReport() {
+  const content = byId('report-content');
+  content.replaceChildren();
+  if (!result?.report) {
+    const empty = document.createElement('p');
+    empty.className = 'drawer-empty';
+    empty.textContent = 'Run a test to see pass, fail, and threshold details here.';
+    content.append(empty);
+    return;
+  }
+  const report = result.report;
+  const metrics = report.metrics ?? {};
+  const checks = collectChecks(report.checks);
+  const failures = Array.isArray(report.thresholdFailures) ? report.thresholdFailures : [];
+  const statusLabel = result.status === 'passed' ? 'Passed' : result.status === 'failed' ? 'Failed' : 'Run error';
+
+  const overview = document.createElement('div');
+  overview.className = 'report-meta';
+  overview.append(
+    metricLine('Status', statusLabel),
+    metricLine('Case', report.case ?? '—'),
+    metricLine('Target', result.target ?? '—'),
+    metricLine('Profile', result.profile ?? '—'),
+    metricLine('Duration', value(report.durationMs / 1000, ' s')),
+    metricLine('Scenarios', (report.scenarios ?? []).join(', ') || '—'),
+  );
+  content.append(section('Overview', [overview]));
+
+  if (failures.length) {
+    const list = document.createElement('div');
+    list.className = 'report-list';
+    for (const item of failures) {
+      list.append(reportRow(item, { label: 'Fail', tone: 'failed' },
+        'Threshold breached: ' + item));
+    }
+    content.append(section('Threshold failures', [list]));
+  } else {
+    const note = document.createElement('p');
+    note.className = 'report-note';
+    note.textContent = 'No threshold failures recorded.';
+    content.append(section('Threshold failures', [note]));
+  }
+
+  if (checks.length) {
+    const list = document.createElement('div');
+    list.className = 'report-list';
+    for (const check of checks) {
+      const name = check.name || check.path || 'Unnamed check';
+      const outcome = checkOutcome(check);
+      list.append(reportRow(name, outcome, checkReason(name, outcome)));
+    }
+    content.append(section('Step checks', [list]));
+  } else {
+    const note = document.createElement('p');
+    note.className = 'report-note';
+    note.textContent = 'No step checks were recorded for this run.';
+    content.append(section('Step checks', [note]));
+  }
+
+  const keyMetrics = document.createElement('div');
+  keyMetrics.className = 'report-meta';
+  const failedRate = metrics.perf_transaction_failed?.rate;
+  const stepFailed = metrics.perf_step_failed?.rate;
+  keyMetrics.append(
+    metricLine('Requests', value(metrics.http_reqs?.count)),
+    metricLine('Request rate', metrics.http_reqs ? value(metrics.http_reqs.rate, ' /s') : '—'),
+    metricLine('P95 latency', value(metrics.http_req_duration?.['p(95)'], ' ms')),
+    metricLine('Transaction failures', Number.isFinite(failedRate) ? value(failedRate * 100, '%') : '—'),
+    metricLine('Step failures', Number.isFinite(stepFailed) ? value(stepFailed * 100, '%') : '—'),
+    metricLine('Successful transactions', value(metrics.perf_transaction_successes?.count)),
+  );
+  content.append(section('Key metrics', [keyMetrics]));
+}
+
+function setDrawer(open) {
+  const drawer = byId('report-drawer');
+  const backdrop = byId('drawer-backdrop');
+  drawer.hidden = false;
+  backdrop.hidden = false;
+  requestAnimationFrame(() => {
+    drawer.classList.toggle('is-open', open);
+    backdrop.classList.toggle('is-open', open);
+  });
+  drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+  document.body.classList.toggle('drawer-open', open);
+  if (!open) {
+    const hide = () => {
+      if (drawer.classList.contains('is-open')) return;
+      drawer.hidden = true;
+      backdrop.hidden = true;
+      drawer.removeEventListener('transitionend', hide);
+    };
+    drawer.addEventListener('transitionend', hide);
+  } else {
+    byId('close-report').focus();
+  }
 }
 
 function threshold(label, outcome) {
@@ -313,6 +505,7 @@ function show(run, settings) {
   byId('errors').textContent = Number.isFinite(failures) ? value(failures * 100, '%') : '—';
   byId('elapsed').textContent = value(run.report.durationMs / 1000, ' s');
   byId('download').disabled = false;
+  byId('open-report').disabled = false;
   byId('plot-message').hidden = history.length > 0;
   if (!history.length) emptyPlot('No latency samples', 'Check the endpoint and review the run status.');
   byId('thresholds').replaceChildren(
@@ -321,6 +514,7 @@ function show(run, settings) {
     threshold('At least one successful request', (successes ?? 0) > 0),
   );
   if (run.status === 'error') errorMessage('k6 did not complete the run. Review the available metrics.');
+  renderReport();
   draw();
 }
 
@@ -406,6 +600,17 @@ byId('download').addEventListener('click', () => {
   link.download = 'k6-run.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+byId('open-report').addEventListener('click', () => {
+  renderReport();
+  setDrawer(true);
+});
+byId('close-report').addEventListener('click', () => setDrawer(false));
+byId('drawer-backdrop').addEventListener('click', () => setDrawer(false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && byId('report-drawer').classList.contains('is-open')) {
+    setDrawer(false);
+  }
 });
 byId('cancel').addEventListener('click', () => controller?.abort());
 byId('example').addEventListener('click', () => { if (!running) demo(); });
