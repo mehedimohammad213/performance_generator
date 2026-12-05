@@ -12,99 +12,108 @@
     <header class="top">
       <div class="frame bar">
         <div class="brand"><span class="mark">k6</span> Workbench</div>
+        <h1>API performance test</h1>
         <div class="connection"><span></span> Local runner</div>
       </div>
     </header>
     <main class="frame">
-      <div class="intro">
-        <h1>API performance test</h1>
-        <p>Configure an HTTP request, apply a load profile, and review the k6 results.</p>
-      </div>
       <div class="workspace">
         <section class="panel configuration" aria-labelledby="configuration">
           <div class="panel-head">
-            <div><h2 id="configuration">Test configuration</h2><p>Set the target, workload, and pass criteria.</p></div>
+            <h2 id="configuration">Test configuration</h2>
             <button class="text-button" id="example" type="button">Use demo</button>
           </div>
           <form id="test-form">
-            <fieldset>
-              <legend>Request</legend>
-              <label for="url">Base URL</label>
-              <div class="endpoint">
-                <select id="method" name="method" aria-label="HTTP method">
-                  <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+            <div class="form-body">
+              <fieldset class="request">
+                <legend>Request</legend>
+                <label for="url">Base URL</label>
+                <div class="endpoint">
+                  <select id="method" name="method" aria-label="HTTP method">
+                    <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+                  </select>
+                  <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
+                </div>
+                <details>
+                  <summary>Request headers and body</summary>
+                  <div class="extended">
+                    <div>
+                      <label for="headers">Headers <span class="muted">JSON</span></label>
+                      <textarea id="headers" name="headers" rows="4" placeholder='{"Authorization": "Bearer …"}' spellcheck="false"></textarea>
+                    </div>
+                    <div>
+                      <label for="body">Body</label>
+                      <textarea id="body" name="body" rows="4" placeholder='{"example": true}' spellcheck="false"></textarea>
+                    </div>
+                  </div>
+                </details>
+              </fieldset>
+              <div class="split">
+                <div class="routes" id="routes-panel">
+                  <div class="routes-head">
+                    <p class="timeline-title">Routes</p>
+                    <button class="text-button" id="add-route" type="button">Add route</button>
+                  </div>
+                  <div class="route-columns" aria-hidden="true"><span>Path</span><span>Weight %</span></div>
+                  <div class="route-list" id="route-list"></div>
+                  <p class="help" id="route-summary"></p>
+                </div>
+                <fieldset class="workload">
+                <legend>Workload</legend>
+                <label for="profile">Load profile</label>
+                <select id="profile" name="profile" aria-describedby="profile-description">
+                  <option value="smoke">Smoke test</option><option value="load">Average load</option><option value="stress">Stress test</option>
+                  <option value="spike">Spike test</option><option value="soak">Soak test</option><option value="breakpoint">Breakpoint test</option>
                 </select>
-                <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
-              </div>
-              <div class="routes" id="routes-panel">
-                <div class="routes-head">
-                  <p class="timeline-title">Routes and traffic share</p>
-                  <button class="text-button" id="add-route" type="button">Add route</button>
-                </div>
-                <div class="route-list" id="route-list"></div>
-                <p class="help" id="route-summary"></p>
-              </div>
-              <details>
-                <summary>Request headers and body</summary>
-                <div class="extended">
-                  <label for="headers">Headers <span class="muted">JSON</span></label>
-                  <textarea id="headers" name="headers" rows="3" placeholder='{"Authorization": "Bearer …"}' spellcheck="false"></textarea>
-                  <label for="body">Body</label>
-                  <textarea id="body" name="body" rows="3" placeholder='{"example": true}' spellcheck="false"></textarea>
-                </div>
-              </details>
-            </fieldset>
-            <fieldset>
-              <legend>Workload</legend>
-              <label for="profile">Load profile</label>
-              <select id="profile" name="profile" aria-describedby="profile-description">
-                <option value="smoke">Smoke test</option><option value="load">Average load</option><option value="stress">Stress test</option>
-                <option value="spike">Spike test</option><option value="soak">Soak test</option><option value="breakpoint">Breakpoint test</option>
-              </select>
-              <p class="help" id="profile-description"></p>
-              <div class="fields">
-                <div><label for="users" id="users-label">Virtual users</label><input id="users" name="users" type="number" value="10" min="1" max="100" required></div>
-                <div id="duration-field"><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" value="15" min="5" max="14400" required></div>
-              </div>
-              <div class="timeline" id="timeline" hidden>
-                <p class="timeline-title">VU timeline</p>
+                <p class="help" id="profile-description"></p>
                 <div class="fields">
-                  <div><label for="baseline">Baseline VUs</label><input id="baseline" name="baseline" type="number" value="2" min="0" max="100"></div>
-                  <div><label for="rampUp">Ramp up <span class="muted">seconds</span></label><input id="rampUp" name="rampUp" type="number" value="4" min="1" max="3600"></div>
-                  <div><label for="hold">Peak hold <span class="muted">seconds</span></label><input id="hold" name="hold" type="number" value="7" min="1" max="14400"></div>
-                  <div><label for="rampDown">Ramp down <span class="muted">seconds</span></label><input id="rampDown" name="rampDown" type="number" value="4" min="1" max="3600"></div>
+                  <div><label for="users" id="users-label">Virtual users</label><input id="users" name="users" type="number" value="10" min="1" max="100" required></div>
+                  <div id="duration-field"><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" value="15" min="5" max="14400" required></div>
                 </div>
-                <p class="help" id="timeline-summary"></p>
+                <div class="timeline" id="timeline" hidden>
+                  <p class="timeline-title">Timeline <span class="muted">seconds</span></p>
+                  <div class="fields">
+                    <div><label for="baseline">Baseline</label><input id="baseline" name="baseline" type="number" value="2" min="0" max="100"></div>
+                    <div><label for="rampUp">Ramp up</label><input id="rampUp" name="rampUp" type="number" value="4" min="1" max="3600"></div>
+                    <div><label for="hold">Hold</label><input id="hold" name="hold" type="number" value="7" min="1" max="14400"></div>
+                    <div><label for="rampDown">Ramp down</label><input id="rampDown" name="rampDown" type="number" value="4" min="1" max="3600"></div>
+                  </div>
+                  <p class="help" id="timeline-summary"></p>
+                </div>
+              </fieldset>
               </div>
-            </fieldset>
-            <fieldset>
-              <legend>Pass criteria</legend>
-              <div class="fields criteria">
-                <div><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
-                <div><label for="p95">P95 limit <span class="muted">ms</span></label><input id="p95" name="p95" type="number" value="500" min="1" max="60000" required></div>
-                <div><label for="errorRate">Max failures <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" value="1" step="0.01" min="0" max="100" required></div>
-              </div>
-            </fieldset>
-            <div class="actions">
-              <button id="run" class="primary" type="submit">
-                <span class="play" aria-hidden="true"></span>
-                <span class="spinner" aria-hidden="true"></span>
-                <span id="run-label">Run test</span>
-              </button>
-              <button id="cancel" class="secondary" type="button" hidden>Cancel run</button>
+              <fieldset class="criteria">
+                <legend>Pass criteria</legend>
+                <div class="fields criteria">
+                  <div><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
+                  <div><label for="p95">P95 limit <span class="muted">ms</span></label><input id="p95" name="p95" type="number" value="500" min="1" max="60000" required></div>
+                  <div><label for="errorRate">Max failures <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" value="1" step="0.01" min="0" max="100" required></div>
+                </div>
+              </fieldset>
             </div>
-            <p class="help loading-note" id="loading-note" hidden>Test is running. Configuration is locked until it finishes or you cancel.</p>
+            <div class="form-footer">
+              <div class="actions">
+                <button id="run" class="primary" type="submit">
+                  <span class="play" aria-hidden="true"></span>
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span id="run-label">Run test</span>
+                </button>
+                <button id="cancel" class="secondary" type="button" hidden>Cancel run</button>
+              </div>
+              <p class="help loading-note" id="loading-note" hidden>Test is running. Configuration stays locked until it finishes or you cancel.</p>
+            </div>
           </form>
         </section>
         <section class="panel results" aria-labelledby="results">
           <div class="panel-head result-head">
-            <div><h2 id="results">Run results</h2><p id="run-detail">Your latest k6 execution</p></div>
+            <h2 id="results">Run results</h2>
             <div class="result-actions">
               <button class="secondary" id="download" type="button" disabled>Download JSON</button>
             </div>
           </div>
           <div class="status-line">
             <span class="badge idle" id="run-status" role="status" aria-live="polite">Ready</span>
+            <span id="run-detail">Your latest k6 execution</span>
             <span id="elapsed" class="time"></span>
           </div>
           <div class="metrics">

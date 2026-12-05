@@ -19,6 +19,12 @@ let history = [];
 let routeSeq = 0;
 let running = false;
 
+function setHelp(id, text) {
+  const node = byId(id);
+  node.textContent = text;
+  node.title = text;
+}
+
 function state(text, name) {
   const badge = byId('run-status');
   badge.textContent = text;
@@ -99,14 +105,8 @@ function addRoute(path = '/', weight = 100) {
   row.className = 'route-row';
   row.dataset.id = String(id);
   row.innerHTML = `
-    <div>
-      <label for="route-path-${id}">Path</label>
-      <input id="route-path-${id}" data-field="path" type="text" value="${path}" placeholder="/home" required>
-    </div>
-    <div>
-      <label for="route-weight-${id}">Weight %</label>
-      <input id="route-weight-${id}" data-field="weight" type="number" value="${weight}" min="1" max="100" required>
-    </div>
+    <input id="route-path-${id}" data-field="path" type="text" value="${path}" placeholder="/path" aria-label="Path" required>
+    <input id="route-weight-${id}" data-field="weight" type="number" value="${weight}" min="1" max="100" placeholder="%" aria-label="Weight percent" required>
     <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
   `;
   row.querySelector('[data-remove]').addEventListener('click', () => {
@@ -172,9 +172,9 @@ function updateForm() {
     fields.baseline.value = Math.max(0, Math.floor(Number(fields.users.value) / 4));
   }
   fields.body.disabled = ['GET', 'HEAD'].includes(fields.method.value);
-  byId('profile-description').textContent = descriptions[profile];
-  byId('timeline-summary').textContent = timed ? timelineSummary() : '';
-  byId('route-summary').textContent = routeSummary();
+  setHelp('profile-description', descriptions[profile]);
+  setHelp('timeline-summary', timed ? timelineSummary() : '');
+  setHelp('route-summary', routeSummary());
   for (const button of routeList.querySelectorAll('[data-remove]')) {
     button.disabled = routeList.children.length <= 1;
   }
