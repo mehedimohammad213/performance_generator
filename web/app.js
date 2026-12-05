@@ -221,6 +221,7 @@ function draw() {
   context.lineWidth = 1;
   context.textAlign = 'right';
   context.textBaseline = 'middle';
+  if (!history.length) return;
   for (let mark = 0; mark <= 4; mark++) {
     const line = top + (bottom - top) * mark / 4;
     context.strokeStyle = '#edeef7';
@@ -228,12 +229,9 @@ function draw() {
     context.moveTo(left, line);
     context.lineTo(right, line);
     context.stroke();
-    if (history.length) {
-      context.fillStyle = '#626780';
-      context.fillText(value(ceiling * (4 - mark) / 4, ' ms'), left - 7, line);
-    }
+    context.fillStyle = '#626780';
+    context.fillText(value(ceiling * (4 - mark) / 4, ' ms'), left - 7, line);
   }
-  if (!history.length) return;
   context.fillStyle = '#626780';
   context.textBaseline = 'top';
   context.textAlign = 'left';

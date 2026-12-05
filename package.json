@@ -1,6 +1,7 @@
 {
-  "name": "performt-ance-tesgenerator",
+  "name": "era-infotech-performance-generator",
   "version": "1.0.0",
+  "description": "ERA InfoTech performance test generator",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },

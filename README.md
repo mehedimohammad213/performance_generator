@@ -1,6 +1,6 @@
-# Performance test generator
+# ERA InfoTech performance test generator
 
-A Node.js CLI that turns JSON workflows into executable k6 JavaScript. Use the same generator for fintech, ERP, IoT, e-commerce, and other systems by supplying each project's operations, data, target environment, and performance thresholds.
+A Node.js CLI for ERA InfoTech that turns JSON workflows into executable k6 JavaScript. Use the same generator for fintech, ERP, IoT, e-commerce, and other systems by supplying each project's operations, data, target environment, and performance thresholds.
 
 ## Run locally
 

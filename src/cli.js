@@ -7,7 +7,7 @@ import { compare } from './compare.js';
 import { generate } from './generator.js';
 import { objectives, profiles } from './profiles.js';
 
-const help = `Performance test generator
+const help = `ERA InfoTech performance test generator
 
   npm run perf -- list
   npm run perf -- generate CASE.json [--out SCRIPT.js] [--profile NAME] [--scenario NAME] [--once] [--skip-lifecycle]

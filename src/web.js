@@ -11,6 +11,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/assets/logo.svg', ['assets/logo.svg', 'image/svg+xml']],
 ]);
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -385,4 +386,4 @@ const app = createServer(async (req, res) => {
   }
 });
 
-app.listen(port, host, () => console.log('k6 Workbench is running at http://' + host + ':' + app.address().port));
+app.listen(port, host, () => console.log('ERA InfoTech performance dashboard is running at http://' + host + ':' + app.address().port));
