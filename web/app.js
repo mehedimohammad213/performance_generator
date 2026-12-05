@@ -3,13 +3,14 @@ const form = byId('test-form');
 const fields = form.elements;
 const chart = byId('chart');
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const ramping = new Set(['stress', 'spike', 'breakpoint']);
 const descriptions = {
-  smoke: 'One virtual user sends one request.',
+  smoke: 'Run a short shared-iterations check with the users and duration you set.',
   load: 'Hold the selected number of users steady.',
-  stress: 'Ramp up to peak users and hold the load.',
-  spike: 'Jump to peak users briefly, then return to the initial load.',
+  stress: 'Ramp up to peak users, hold, then ramp down.',
+  spike: 'Warm at baseline, jump to peak, then recover.',
   soak: 'Hold a steady load to look for performance degradation.',
-  breakpoint: 'Increase users in stages and stop if the latency limit is breached.',
+  breakpoint: 'Climb through staged user levels until the latency limit fails.',
 };
 let controller;
 let result;
@@ -25,17 +26,57 @@ function value(number, unit = '') {
   return Number.isFinite(number) ? numberFormat.format(number) + unit : '—';
 }
 
+function timelineTotal() {
+  return Number(fields.rampUp.value) + Number(fields.hold.value) + Number(fields.rampDown.value);
+}
+
+function timelineSummary() {
+  const profile = fields.profile.value;
+  const baseline = Number(fields.baseline.value);
+  const peak = Number(fields.users.value);
+  const rampUp = Number(fields.rampUp.value);
+  const hold = Number(fields.hold.value);
+  const rampDown = Number(fields.rampDown.value);
+  const total = timelineTotal();
+  if (![baseline, peak, rampUp, hold, rampDown].every(Number.isFinite)) return '';
+  if (profile === 'spike') {
+    return `0 → ${baseline} VUs (${rampUp}s) → ${peak} VUs → hold ${hold}s → ${baseline} VUs → 0 (${rampDown}s). Total ${total}s.`;
+  }
+  if (profile === 'breakpoint') {
+    return `Climb 0 → ${baseline} → ~${Math.ceil(peak / 2)} → ~${Math.ceil(peak * 0.75)} → ${peak} VUs, hold ${hold}s, then down (${rampDown}s). Total ~${total}s.`;
+  }
+  return `0 → ${peak} VUs (${rampUp}s) → hold ${hold}s → ${baseline} VUs (${rampDown}s). Total ${total}s.`;
+}
+
 function updateForm() {
-  const smoke = fields.profile.value === 'smoke';
-  fields.users.disabled = smoke;
-  fields.duration.disabled = smoke;
+  const profile = fields.profile.value;
+  const timed = ramping.has(profile);
+  fields.users.disabled = false;
+  fields.duration.disabled = timed;
+  fields.duration.min = profile === 'smoke' ? 1 : 5;
+  byId('duration-field').hidden = timed;
+  byId('timeline').hidden = !timed;
+  byId('users-label').textContent = timed ? 'Peak VUs' : 'Virtual users';
+  for (const name of ['baseline', 'rampUp', 'hold', 'rampDown']) {
+    fields[name].disabled = !timed;
+    fields[name].required = timed;
+  }
+  if (timed && Number(fields.baseline.value) > Number(fields.users.value)) {
+    fields.baseline.value = Math.max(0, Math.floor(Number(fields.users.value) / 4));
+  }
   fields.body.disabled = ['GET', 'HEAD'].includes(fields.method.value);
-  byId('profile-description').textContent = descriptions[fields.profile.value];
+  byId('profile-description').textContent = descriptions[profile];
+  byId('timeline-summary').textContent = timed ? timelineSummary() : '';
 }
 
 function demo() {
   form.reset();
   fields.url.value = location.origin + '/demo/health';
+  fields.users.value = 10;
+  fields.baseline.value = 2;
+  fields.rampUp.value = 4;
+  fields.hold.value = 7;
+  fields.rampDown.value = 4;
   updateForm();
 }
 
@@ -177,7 +218,10 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (controller) return;
   const settings = Object.fromEntries(new FormData(form));
-  for (const key of ['users', 'duration', 'status', 'p95', 'errorRate']) settings[key] = Number(settings[key]);
+  for (const key of ['users', 'duration', 'status', 'p95', 'errorRate', 'baseline', 'rampUp', 'hold', 'rampDown']) {
+    if (settings[key] !== undefined && settings[key] !== '') settings[key] = Number(settings[key]);
+  }
+  if (ramping.has(settings.profile)) settings.duration = timelineTotal();
   const target = new URL(settings.url);
   if (!['http:', 'https:'].includes(target.protocol)) {
     errorMessage('Enter an HTTP or HTTPS endpoint.');
@@ -235,5 +279,8 @@ byId('cancel').addEventListener('click', () => controller?.abort());
 byId('example').addEventListener('click', demo);
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', updateForm);
+for (const name of ['users', 'baseline', 'rampUp', 'hold', 'rampDown']) {
+  fields[name].addEventListener('input', updateForm);
+}
 new ResizeObserver(draw).observe(chart);
 demo();

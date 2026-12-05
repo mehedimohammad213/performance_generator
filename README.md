@@ -30,7 +30,7 @@ For MQTT, set `MQTT_BROKER` and run `node src/cli.js run examples/mqtt.json`. Th
 
 ## Browser dashboard
 
-From the project directory, run `node src/web.js` and open `http://127.0.0.1:4173`. The dashboard includes its own demo endpoint. Enter an HTTP URL, choose a load profile, set the workload and thresholds, then select **Run test**. Review the latency chart and threshold outcomes or download the JSON report. Use the CLI for multi-step cases and protocol adapters.
+From the project directory, run `node src/web.js` and open `http://127.0.0.1:4173`. The dashboard includes its own demo endpoint. Enter an HTTP URL, choose a load profile, set the workload and thresholds, then select **Run test**. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs; load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes or download the JSON report. Use the CLI for multi-step cases and protocol adapters.
 
 ## Commands
 

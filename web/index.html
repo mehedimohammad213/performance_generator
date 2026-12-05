@@ -55,8 +55,18 @@
               </select>
               <p class="help" id="profile-description"></p>
               <div class="fields">
-                <div><label for="users">Virtual users</label><input id="users" name="users" type="number" value="1" min="1" max="100" required></div>
-                <div><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" value="15" min="5" max="14400" required></div>
+                <div><label for="users" id="users-label">Virtual users</label><input id="users" name="users" type="number" value="10" min="1" max="100" required></div>
+                <div id="duration-field"><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" value="15" min="5" max="14400" required></div>
+              </div>
+              <div class="timeline" id="timeline" hidden>
+                <p class="timeline-title">VU timeline</p>
+                <div class="fields">
+                  <div><label for="baseline">Baseline VUs</label><input id="baseline" name="baseline" type="number" value="2" min="0" max="100"></div>
+                  <div><label for="rampUp">Ramp up <span class="muted">seconds</span></label><input id="rampUp" name="rampUp" type="number" value="4" min="1" max="3600"></div>
+                  <div><label for="hold">Peak hold <span class="muted">seconds</span></label><input id="hold" name="hold" type="number" value="7" min="1" max="14400"></div>
+                  <div><label for="rampDown">Ramp down <span class="muted">seconds</span></label><input id="rampDown" name="rampDown" type="number" value="4" min="1" max="3600"></div>
+                </div>
+                <p class="help" id="timeline-summary"></p>
               </div>
             </fieldset>
             <fieldset>

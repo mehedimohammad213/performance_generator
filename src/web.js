@@ -24,7 +24,7 @@ function number(value, label, min, max, integer = true) {
   return value;
 }
 
-function stages(duration, warmup, peak, profile) {
+function derivedStages(duration, warmup, peak, profile) {
   const quarter = Math.max(1, Math.floor(duration / 4));
   const parts = {
     stress: [[quarter, warmup], [quarter, peak], [duration - 2 * quarter, peak]],
@@ -32,6 +32,42 @@ function stages(duration, warmup, peak, profile) {
     breakpoint: [[quarter, warmup], [quarter, Math.ceil(peak / 2)], [quarter, Math.ceil(peak * 0.75)], [duration - 3 * quarter, peak]],
   };
   return parts[profile].map(([seconds, target]) => ({ duration: seconds + 's', target }));
+}
+
+function explicitStages(profile, baseline, peak, rampUp, hold, rampDown) {
+  if (profile === 'spike') {
+    const up = Math.max(1, Math.floor(rampUp / 2));
+    const jump = Math.max(1, rampUp - up);
+    const drop = Math.max(1, Math.floor(rampDown / 2));
+    const cool = Math.max(1, rampDown - drop);
+    return [
+      { duration: up + 's', target: baseline },
+      { duration: jump + 's', target: peak },
+      { duration: hold + 's', target: peak },
+      { duration: drop + 's', target: baseline },
+      { duration: cool + 's', target: 0 },
+    ];
+  }
+  if (profile === 'breakpoint') {
+    const step = Math.max(1, Math.floor(rampUp / 3));
+    const lastClimb = Math.max(1, rampUp - 2 * step);
+    return [
+      { duration: step + 's', target: Math.max(1, baseline) },
+      { duration: step + 's', target: Math.max(baseline + 1, Math.ceil(peak / 2)) },
+      { duration: lastClimb + 's', target: Math.max(baseline + 1, Math.ceil(peak * 0.75)) },
+      { duration: hold + 's', target: peak },
+      { duration: rampDown + 's', target: 0 },
+    ];
+  }
+  return [
+    { duration: rampUp + 's', target: peak },
+    { duration: hold + 's', target: peak },
+    { duration: rampDown + 's', target: baseline },
+  ];
+}
+
+function hasTimeline(input) {
+  return ['baseline', 'rampUp', 'hold', 'rampDown'].every((key) => input[key] !== undefined && input[key] !== null && input[key] !== '');
 }
 
 function buildCase(input) {
@@ -48,8 +84,22 @@ function buildCase(input) {
   const errorRate = number(input.errorRate, 'Maximum failure rate', 0, 100, false);
   const status = number(input.status, 'Expected status', 100, 599);
   const smoke = profile === 'smoke';
-  const peak = smoke ? 1 : number(input.users, 'Virtual users', 1, 100);
-  const duration = smoke ? 1 : number(input.duration, 'Duration', 5, 14400);
+  const ramping = profiles[profile].executor === 'ramping-vus';
+  const peak = number(input.users, 'Virtual users', 1, 100);
+  let duration;
+  let stageList;
+  if (ramping && hasTimeline(input)) {
+    const baseline = number(input.baseline, 'Baseline VUs', 0, peak);
+    const rampUp = number(input.rampUp, 'Ramp up', 1, 3600);
+    const hold = number(input.hold, 'Peak hold', 1, 14400);
+    const rampDown = number(input.rampDown, 'Ramp down', 1, 3600);
+    stageList = explicitStages(profile, baseline, peak, rampUp, hold, rampDown);
+    duration = stageList.reduce((sum, stage) => sum + Number.parseInt(stage.duration, 10), 0);
+    if (duration < 5 || duration > 14400) throw new InputError('Timeline total must be between 5 and 14400 seconds.');
+  } else {
+    duration = number(input.duration, 'Duration', smoke ? 1 : 5, 14400);
+    if (ramping) stageList = derivedStages(duration, Math.max(1, Math.ceil(peak / 4)), peak, profile);
+  }
   const request = {
     name: 'request', kind: 'http', method, url: '{{env.WEB_TARGET}}', statuses: [status],
     params: { timeout: '10s', redirects: 0, responseType: 'none' },
@@ -65,9 +115,11 @@ function buildCase(input) {
   if (typeof input.body === 'string' && input.body.length && !['GET', 'HEAD'].includes(method)) {
     request.body = '{{vars.requestBody}}';
   }
-  const workload = smoke ? undefined : profiles[profile].executor === 'ramping-vus'
-    ? { startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s', stages: stages(duration, Math.max(1, Math.ceil(peak / 4)), peak, profile) }
-    : { vus: peak, duration: duration + 's', gracefulStop: '10s' };
+  const workload = smoke
+    ? { vus: peak, iterations: peak, maxDuration: duration + 's', gracefulStop: '10s' }
+    : ramping
+      ? { startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s', stages: stageList }
+      : { vus: peak, duration: duration + 's', gracefulStop: '10s' };
   const latencyThreshold = 'p(95)<=' + p95;
   const config = {
     name: 'web-http',

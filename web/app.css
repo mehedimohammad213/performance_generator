@@ -46,6 +46,8 @@ summary { width: fit-content; cursor: pointer; color: var(--accent-dark); font-w
 .extended label { margin: 3px 0 0; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .criteria { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.timeline { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.timeline-title { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: #343653; }
 .muted { color: var(--muted); font-weight: 400; }
 .help { color: var(--muted); font-size: 13px; margin: 8px 0 13px; min-height: 18px; }
 button { cursor: pointer; }
