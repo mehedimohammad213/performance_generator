@@ -199,6 +199,11 @@ details[open] .extended {
   scrollbar-width: thin;
 }
 .routes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; min-height: 28px; }
+#add-route { display: inline-flex; align-items: center; gap: 6px; }
+.plus { position: relative; width: 12px; height: 12px; flex: none; }
+.plus::before, .plus::after { content: ""; position: absolute; background: currentColor; border-radius: 1px; }
+.plus::before { left: 5px; top: 0; width: 2px; height: 12px; }
+.plus::after { left: 0; top: 5px; width: 12px; height: 2px; }
 .routes-head .timeline-title,
 .workload > legend {
   margin: 0;
@@ -237,6 +242,11 @@ details[open] .extended {
   place-items: center;
   font-size: 16px;
   line-height: 1;
+}
+.route-row .secondary:hover:not(:disabled) {
+  background: #d23b52;
+  border-color: #d23b52;
+  color: #fff;
 }
 .muted { color: var(--muted); font-weight: 450; }
 .help {
