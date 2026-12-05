@@ -86,9 +86,14 @@
               </div>
             </fieldset>
             <div class="actions">
-              <button id="run" class="primary" type="submit"><span class="play" aria-hidden="true"></span> Run test</button>
+              <button id="run" class="primary" type="submit">
+                <span class="play" aria-hidden="true"></span>
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="run-label">Run test</span>
+              </button>
               <button id="cancel" class="secondary" type="button" hidden>Cancel run</button>
             </div>
+            <p class="help loading-note" id="loading-note" hidden>Test is running. Configuration is locked until it finishes or you cancel.</p>
           </form>
         </section>
         <section class="panel results" aria-labelledby="results">
@@ -113,6 +118,7 @@
               <canvas id="chart" role="img" aria-label="Average HTTP request duration over time in milliseconds"></canvas>
               <div class="plot-message" id="plot-message">
                 <div class="chart-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="spinner large" aria-hidden="true"></div>
                 <strong>No run data yet</strong>
                 <span>Run a test to see request latency here.</span>
               </div>

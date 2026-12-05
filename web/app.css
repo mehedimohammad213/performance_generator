@@ -65,6 +65,36 @@ button:disabled { cursor: default; opacity: .49; }
 .primary { background: var(--accent); color: white; border: 1px solid transparent; min-height: 44px; flex: 1; display: flex; justify-content: center; align-items: center; gap: 9px; }
 .primary:hover:not(:disabled) { background: var(--accent-dark); }
 .play { width: 0; height: 0; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.spinner {
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff55;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+.spinner.large {
+  width: 22px;
+  height: 22px;
+  border-color: #cfc8f8;
+  border-top-color: #6a50df;
+  margin-bottom: 6px;
+}
+.primary.is-loading .play { display: none; }
+.primary.is-loading .spinner { display: inline-block; }
+.plot-message.is-loading .chart-icon { display: none; }
+.plot-message.is-loading .spinner.large { display: block; }
+.form-locked fieldset,
+.form-locked ~ .text-button,
+.panel-head .text-button:disabled {
+  opacity: .72;
+}
+.form-locked fieldset {
+  pointer-events: none;
+}
+.loading-note { color: #5143b6; font-weight: 550; margin: 10px 0 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .secondary { border: 1px solid #dcdff0; background: #fafaff; color: #393454; font-size: 13px; }
 .result-head { padding-bottom: 14px; }
 .result-head p { overflow-wrap: anywhere; }

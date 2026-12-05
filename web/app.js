@@ -17,6 +17,7 @@ let controller;
 let result;
 let history = [];
 let routeSeq = 0;
+let running = false;
 
 function state(text, name) {
   const badge = byId('run-status');
@@ -123,7 +124,38 @@ function resetRoutes(entries) {
   for (const entry of entries) addRoute(entry.path, entry.weight);
 }
 
+function setControlsDisabled(disabled) {
+  const skip = new Set(['cancel']);
+  for (const element of form.querySelectorAll('input, select, textarea, button')) {
+    if (skip.has(element.id) || element.getAttribute('data-keep') === 'cancel') continue;
+    element.disabled = disabled;
+  }
+  byId('example').disabled = disabled;
+  byId('add-route').disabled = disabled;
+  for (const button of routeList.querySelectorAll('[data-remove]')) button.disabled = disabled;
+}
+
+function setRunning(active) {
+  running = active;
+  form.classList.toggle('form-locked', active);
+  byId('run').classList.toggle('is-loading', active);
+  byId('run-label').textContent = active ? 'Running…' : 'Run test';
+  byId('loading-note').hidden = !active;
+  byId('cancel').hidden = !active;
+  byId('plot-message').classList.toggle('is-loading', active);
+  if (active) {
+    setControlsDisabled(true);
+    byId('cancel').disabled = false;
+    byId('run').disabled = true;
+  } else {
+    setControlsDisabled(false);
+    byId('run').disabled = false;
+    updateForm();
+  }
+}
+
 function updateForm() {
+  if (running) return;
   const profile = fields.profile.value;
   const timed = ramping.has(profile);
   fields.users.disabled = false;
@@ -232,9 +264,10 @@ function draw() {
   context.fill();
 }
 
-function emptyPlot(title, text) {
+function emptyPlot(title, text, loading = false) {
   const message = byId('plot-message');
   message.hidden = false;
+  message.classList.toggle('is-loading', loading);
   message.querySelector('strong').textContent = title;
   message.querySelector('span').textContent = text;
 }
@@ -331,12 +364,10 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   clearResults();
-  emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.');
+  emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.', true);
   state('Running', 'running');
   byId('run-detail').textContent = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
-  byId('run').disabled = true;
-  byId('example').disabled = true;
-  byId('cancel').hidden = false;
+  setRunning(true);
   controller = new AbortController();
   const start = performance.now();
   const elapsed = () => { byId('elapsed').textContent = value((performance.now() - start) / 1000, ' s'); };
@@ -362,9 +393,7 @@ form.addEventListener('submit', async (event) => {
   } finally {
     clearInterval(ticker);
     controller = undefined;
-    byId('run').disabled = false;
-    byId('example').disabled = false;
-    byId('cancel').hidden = true;
+    setRunning(false);
   }
 });
 
@@ -379,8 +408,9 @@ byId('download').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 byId('cancel').addEventListener('click', () => controller?.abort());
-byId('example').addEventListener('click', demo);
+byId('example').addEventListener('click', () => { if (!running) demo(); });
 byId('add-route').addEventListener('click', () => {
+  if (running) return;
   const routes = collectRoutes();
   const used = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
   addRoute('/', Math.max(1, Math.min(100, Math.max(0, 100 - used) || 10)));
