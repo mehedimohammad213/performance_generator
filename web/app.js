@@ -18,6 +18,8 @@ let result;
 let history = [];
 let routeSeq = 0;
 let running = false;
+let busyTicker;
+let busyStartedAt = 0;
 
 function setHelp(id, text) {
   const node = byId(id);
@@ -524,6 +526,70 @@ function errorMessage(message) {
   output.hidden = false;
 }
 
+function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return hours > 0
+    ? hours + ':' + pad(minutes) + ':' + pad(seconds)
+    : minutes + ':' + pad(seconds);
+}
+
+function updateBusyElapsed() {
+  const elapsed = busyStartedAt ? Date.now() - busyStartedAt : 0;
+  byId('busy-elapsed').textContent = formatElapsed(elapsed);
+  byId('run-detail').textContent = 'Another run has been active for ' + formatElapsed(elapsed);
+}
+
+function stopBusyTicker() {
+  if (busyTicker) clearInterval(busyTicker);
+  busyTicker = undefined;
+}
+
+function startBusyTicker(startedAt, busyForMs = 0) {
+  stopBusyTicker();
+  busyStartedAt = Number(startedAt) || (Date.now() - Math.max(0, Number(busyForMs) || 0));
+  updateBusyElapsed();
+  busyTicker = setInterval(updateBusyElapsed, 1000);
+}
+
+function setBusyPrompt(open, message) {
+  const prompt = byId('busy-prompt');
+  const backdrop = byId('busy-backdrop');
+  if (message) byId('busy-message').textContent = message;
+  prompt.hidden = false;
+  backdrop.hidden = false;
+  requestAnimationFrame(() => {
+    prompt.classList.toggle('is-open', open);
+    backdrop.classList.toggle('is-open', open);
+  });
+  document.body.classList.toggle('prompt-open', open);
+  if (!open) {
+    stopBusyTicker();
+    const hide = () => {
+      if (prompt.classList.contains('is-open')) return;
+      prompt.hidden = true;
+      backdrop.hidden = true;
+      prompt.removeEventListener('transitionend', hide);
+    };
+    prompt.addEventListener('transitionend', hide);
+  } else {
+    byId('busy-ok').focus();
+  }
+}
+
+function showBusyConflict(payload = {}) {
+  const text = payload.message
+    || 'This site is already in use. Please wait a few minutes, then try again.';
+  state('Busy', 'idle');
+  emptyPlot('Runner is busy', 'Another test is using this site right now.');
+  errorMessage(text);
+  startBusyTicker(payload.startedAt, payload.busyForMs);
+  setBusyPrompt(true, text);
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (controller) return;
@@ -573,6 +639,10 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify(settings), signal: controller.signal,
     });
     const data = await response.json();
+    if (response.status === 409 || data.code === 'busy') {
+      showBusyConflict(data);
+      return;
+    }
     if (!response.ok || !data.report) throw new Error(data.message ?? 'The test did not return a report.');
     show(data, settings);
   } catch (error) {
@@ -607,10 +677,15 @@ byId('open-report').addEventListener('click', () => {
 });
 byId('close-report').addEventListener('click', () => setDrawer(false));
 byId('drawer-backdrop').addEventListener('click', () => setDrawer(false));
+byId('busy-ok').addEventListener('click', () => setBusyPrompt(false));
+byId('busy-backdrop').addEventListener('click', () => setBusyPrompt(false));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && byId('report-drawer').classList.contains('is-open')) {
-    setDrawer(false);
+  if (event.key !== 'Escape') return;
+  if (byId('busy-prompt').classList.contains('is-open')) {
+    setBusyPrompt(false);
+    return;
   }
+  if (byId('report-drawer').classList.contains('is-open')) setDrawer(false);
 });
 byId('cancel').addEventListener('click', () => controller?.abort());
 byId('example').addEventListener('click', () => { if (!running) demo(); });

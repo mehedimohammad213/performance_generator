@@ -155,5 +155,16 @@
         <p class="drawer-empty">Run a test to see pass, fail, and threshold details here.</p>
       </div>
     </aside>
+    <div class="prompt-backdrop" id="busy-backdrop" hidden></div>
+    <div class="prompt" id="busy-prompt" role="alertdialog" aria-modal="true" aria-labelledby="busy-title" aria-describedby="busy-message" hidden>
+      <p class="drawer-kicker">Conflict</p>
+      <h2 id="busy-title">Already in use</h2>
+      <p id="busy-message">This site is already in use. Please wait a few minutes, then try again.</p>
+      <div class="busy-timer" aria-live="polite">
+        <span>Current run time</span>
+        <strong id="busy-elapsed">0:00</strong>
+      </div>
+      <button class="primary" id="busy-ok" type="button">OK, I will wait</button>
+    </div>
   </body>
 </html>

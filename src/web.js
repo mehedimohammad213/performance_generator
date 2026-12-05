@@ -320,8 +320,18 @@ async function run(input, signal) {
 }
 
 let busy = false;
+let busySince = 0;
 const host = '127.0.0.1';
 const port = Number(process.env.PERF_WEB_PORT ?? 4173);
+
+function busyStatus() {
+  return {
+    busy,
+    busyForMs: busy ? Math.max(0, Date.now() - busySince) : 0,
+    startedAt: busy ? busySince : null,
+  };
+}
+
 const app = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
@@ -340,6 +350,7 @@ const app = createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/demo/health' || path === '/demo/home' || path === '/demo/product' || path === '/demo/blog')) {
     return reply(res, 200, { status: 'ready', path });
   }
+  if (req.method === 'GET' && path === '/api/status') return reply(res, 200, busyStatus());
   if (req.method !== 'POST' || path !== '/api/run') return reply(res, 404, { message: 'Route not found.' });
   if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
     return reply(res, 403, { message: 'Open and run the test from the local dashboard.' });
@@ -347,8 +358,15 @@ const app = createServer(async (req, res) => {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
     return reply(res, 415, { message: 'Send test settings as JSON.' });
   }
-  if (busy) return reply(res, 409, { message: 'Another run is in progress.' });
+  if (busy) {
+    return reply(res, 409, {
+      code: 'busy',
+      message: 'This site is already in use. Please wait a few minutes, then try again.',
+      ...busyStatus(),
+    });
+  }
   busy = true;
+  busySince = Date.now();
   const controller = new AbortController();
   res.once('close', () => { if (!res.writableFinished) controller.abort(); });
   try {
@@ -363,6 +381,7 @@ const app = createServer(async (req, res) => {
     reply(res, error instanceof InputError ? 400 : 500, { message });
   } finally {
     busy = false;
+    busySince = 0;
   }
 });
 
