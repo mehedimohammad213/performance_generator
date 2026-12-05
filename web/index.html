@@ -29,12 +29,20 @@
           <form id="test-form">
             <fieldset>
               <legend>Request</legend>
-              <label for="url">Endpoint URL</label>
+              <label for="url">Base URL</label>
               <div class="endpoint">
                 <select id="method" name="method" aria-label="HTTP method">
                   <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
                 </select>
-                <input id="url" name="url" type="url" placeholder="https://api.example.com/health" required>
+                <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
+              </div>
+              <div class="routes" id="routes-panel">
+                <div class="routes-head">
+                  <p class="timeline-title">Routes and traffic share</p>
+                  <button class="text-button" id="add-route" type="button">Add route</button>
+                </div>
+                <div class="route-list" id="route-list"></div>
+                <p class="help" id="route-summary"></p>
               </div>
               <details>
                 <summary>Request headers and body</summary>

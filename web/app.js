@@ -2,6 +2,7 @@ const byId = (id) => document.getElementById(id);
 const form = byId('test-form');
 const fields = form.elements;
 const chart = byId('chart');
+const routeList = byId('route-list');
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const ramping = new Set(['stress', 'spike', 'breakpoint']);
 const descriptions = {
@@ -15,6 +16,7 @@ const descriptions = {
 let controller;
 let result;
 let history = [];
+let routeSeq = 0;
 
 function state(text, name) {
   const badge = byId('run-status');
@@ -48,6 +50,79 @@ function timelineSummary() {
   return `0 → ${peak} VUs (${rampUp}s) → hold ${hold}s → ${baseline} VUs (${rampDown}s). Total ${total}s.`;
 }
 
+function collectRoutes() {
+  return [...routeList.querySelectorAll('.route-row')].map((row) => ({
+    path: row.querySelector('[data-field="path"]').value.trim(),
+    weight: Number(row.querySelector('[data-field="weight"]').value),
+  }));
+}
+
+function routeSummary() {
+  const routes = collectRoutes();
+  const users = Number(fields.users.value);
+  const totalWeight = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
+  if (!routes.length) return 'Add at least one route.';
+  if (totalWeight !== 100) return `Weights total ${totalWeight}%. Adjust them to 100%.`;
+  if (!Number.isFinite(users) || users < 1) return '';
+  const shares = allocate(users, routes.map((route) => route.weight));
+  return routes.map((route, index) => `${route.path || '/'} → ${shares[index]} VU (${route.weight}%)`).join(' · ');
+}
+
+function allocate(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const raw = weights.map((weight) => total * weight / sum);
+  const floors = raw.map(Math.floor);
+  let remainder = total - floors.reduce((a, b) => a + b, 0);
+  const order = raw.map((value, index) => ({ index, frac: value - floors[index] }))
+    .sort((a, b) => b.frac - a.frac || a.index - b.index);
+  const result = [...floors];
+  for (let i = 0; i < remainder; i++) result[order[i % order.length].index]++;
+  const positive = weights.map((weight, index) => weight > 0 ? index : -1).filter((index) => index >= 0);
+  if (positive.length && total >= positive.length) {
+    for (const index of positive) {
+      if (result[index] > 0) continue;
+      const donor = result.map((count, i) => ({ i, count }))
+        .filter((item) => item.count > 1)
+        .sort((a, b) => b.count - a.count)[0];
+      if (!donor) break;
+      result[donor.i]--;
+      result[index]++;
+    }
+  }
+  return result;
+}
+
+function addRoute(path = '/', weight = 100) {
+  const id = ++routeSeq;
+  const row = document.createElement('div');
+  row.className = 'route-row';
+  row.dataset.id = String(id);
+  row.innerHTML = `
+    <div>
+      <label for="route-path-${id}">Path</label>
+      <input id="route-path-${id}" data-field="path" type="text" value="${path}" placeholder="/home" required>
+    </div>
+    <div>
+      <label for="route-weight-${id}">Weight %</label>
+      <input id="route-weight-${id}" data-field="weight" type="number" value="${weight}" min="1" max="100" required>
+    </div>
+    <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
+  `;
+  row.querySelector('[data-remove]').addEventListener('click', () => {
+    if (routeList.children.length <= 1) return;
+    row.remove();
+    updateForm();
+  });
+  for (const input of row.querySelectorAll('input')) input.addEventListener('input', updateForm);
+  routeList.append(row);
+  updateForm();
+}
+
+function resetRoutes(entries) {
+  routeList.replaceChildren();
+  for (const entry of entries) addRoute(entry.path, entry.weight);
+}
+
 function updateForm() {
   const profile = fields.profile.value;
   const timed = ramping.has(profile);
@@ -67,17 +142,25 @@ function updateForm() {
   fields.body.disabled = ['GET', 'HEAD'].includes(fields.method.value);
   byId('profile-description').textContent = descriptions[profile];
   byId('timeline-summary').textContent = timed ? timelineSummary() : '';
+  byId('route-summary').textContent = routeSummary();
+  for (const button of routeList.querySelectorAll('[data-remove]')) {
+    button.disabled = routeList.children.length <= 1;
+  }
 }
 
 function demo() {
   form.reset();
-  fields.url.value = location.origin + '/demo/health';
+  fields.url.value = location.origin;
   fields.users.value = 10;
   fields.baseline.value = 2;
   fields.rampUp.value = 4;
   fields.hold.value = 7;
   fields.rampDown.value = 4;
-  updateForm();
+  resetRoutes([
+    { path: '/demo/home', weight: 60 },
+    { path: '/demo/product', weight: 20 },
+    { path: '/demo/blog', weight: 20 },
+  ]);
 }
 
 function draw() {
@@ -222,7 +305,27 @@ form.addEventListener('submit', async (event) => {
     if (settings[key] !== undefined && settings[key] !== '') settings[key] = Number(settings[key]);
   }
   if (ramping.has(settings.profile)) settings.duration = timelineTotal();
-  const target = new URL(settings.url);
+  settings.routes = collectRoutes();
+  const weightTotal = settings.routes.reduce((sum, route) => sum + route.weight, 0);
+  if (!settings.routes.length) {
+    errorMessage('Add at least one route.');
+    return;
+  }
+  if (weightTotal !== 100) {
+    errorMessage('Route weights must add up to 100%.');
+    return;
+  }
+  if (settings.routes.some((route) => !route.path || !Number.isFinite(route.weight) || route.weight < 1)) {
+    errorMessage('Each route needs a path and a weight of at least 1%.');
+    return;
+  }
+  let target;
+  try {
+    target = new URL(settings.url);
+  } catch {
+    errorMessage('Enter an absolute HTTP or HTTPS base URL.');
+    return;
+  }
   if (!['http:', 'https:'].includes(target.protocol)) {
     errorMessage('Enter an HTTP or HTTPS endpoint.');
     return;
@@ -230,7 +333,7 @@ form.addEventListener('submit', async (event) => {
   clearResults();
   emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.');
   state('Running', 'running');
-  byId('run-detail').textContent = settings.method + ' ' + target.origin + target.pathname;
+  byId('run-detail').textContent = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
   byId('run').disabled = true;
   byId('example').disabled = true;
   byId('cancel').hidden = false;
@@ -277,6 +380,11 @@ byId('download').addEventListener('click', () => {
 });
 byId('cancel').addEventListener('click', () => controller?.abort());
 byId('example').addEventListener('click', demo);
+byId('add-route').addEventListener('click', () => {
+  const routes = collectRoutes();
+  const used = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
+  addRoute('/', Math.max(1, Math.min(100, Math.max(0, 100 - used) || 10)));
+});
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', updateForm);
 for (const name of ['users', 'baseline', 'rampUp', 'hold', 'rampDown']) {

@@ -48,6 +48,12 @@ summary { width: fit-content; cursor: pointer; color: var(--accent-dark); font-w
 .criteria { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .timeline { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .timeline-title { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: #343653; }
+.routes { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.routes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.routes-head .timeline-title { margin: 0; }
+.route-list { display: grid; gap: 8px; }
+.route-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 36px; gap: 7px; align-items: end; }
+.route-row label { margin-bottom: 4px; font-size: 12px; }
 .muted { color: var(--muted); font-weight: 400; }
 .help { color: var(--muted); font-size: 13px; margin: 8px 0 13px; min-height: 18px; }
 button { cursor: pointer; }

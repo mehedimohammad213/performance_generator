@@ -1,0 +1,29 @@
+{
+  "name": "weighted-routes",
+  "scenarios": {
+    "home": {
+      "profile": "load",
+      "workload": { "vus": 60, "duration": "2m" },
+      "tags": { "route": "home" },
+      "steps": [
+        { "name": "home", "kind": "http", "url": "{{env.BASE_URL}}/home" }
+      ]
+    },
+    "product": {
+      "profile": "load",
+      "workload": { "vus": 20, "duration": "2m" },
+      "tags": { "route": "product" },
+      "steps": [
+        { "name": "product", "kind": "http", "url": "{{env.BASE_URL}}/product" }
+      ]
+    },
+    "blog": {
+      "profile": "load",
+      "workload": { "vus": 20, "duration": "2m" },
+      "tags": { "route": "blog" },
+      "steps": [
+        { "name": "blog", "kind": "http", "url": "{{env.BASE_URL}}/blog" }
+      ]
+    }
+  }
+}

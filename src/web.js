@@ -70,12 +70,87 @@ function hasTimeline(input) {
   return ['baseline', 'rampUp', 'hold', 'rampDown'].every((key) => input[key] !== undefined && input[key] !== null && input[key] !== '');
 }
 
+function allocateVUs(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const raw = weights.map((weight) => total * weight / sum);
+  const floors = raw.map(Math.floor);
+  let remainder = total - floors.reduce((a, b) => a + b, 0);
+  const order = raw.map((value, index) => ({ index, frac: value - floors[index] }))
+    .sort((a, b) => b.frac - a.frac || a.index - b.index);
+  const result = [...floors];
+  for (let i = 0; i < remainder; i++) result[order[i % order.length].index]++;
+  const positive = weights.map((weight, index) => weight > 0 ? index : -1).filter((index) => index >= 0);
+  if (positive.length && total >= positive.length) {
+    for (const index of positive) {
+      if (result[index] > 0) continue;
+      const donor = result.map((count, i) => ({ i, count }))
+        .filter((item) => item.count > 1)
+        .sort((a, b) => b.count - a.count)[0];
+      if (!donor) break;
+      result[donor.i]--;
+      result[index]++;
+    }
+  }
+  return result;
+}
+
+function scaleStages(stages, share) {
+  return stages.map((stage) => ({
+    duration: stage.duration,
+    target: Math.max(0, Math.round(stage.target * share)),
+  }));
+}
+
+function scenarioName(path, index, used) {
+  const slug = String(path).replace(/^https?:\/\//i, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'route';
+  let name = /^[A-Za-z]/.test(slug) ? slug : 'route_' + slug;
+  name = name.slice(0, 40) || 'route' + index;
+  let unique = name;
+  let suffix = 2;
+  while (used.has(unique)) {
+    unique = (name.slice(0, 36) + '_' + suffix).slice(0, 40);
+    suffix++;
+  }
+  used.add(unique);
+  return unique;
+}
+
+function parseRoutes(input, base) {
+  const listed = Array.isArray(input.routes) ? input.routes : null;
+  if (!listed || listed.length === 0) {
+    return [{ path: base.pathname || '/', weight: 100, url: base.href }];
+  }
+  if (listed.length > 20) throw new InputError('Use at most 20 routes.');
+  let total = 0;
+  const routes = listed.map((route, index) => {
+    if (!route || typeof route !== 'object' || Array.isArray(route)) {
+      throw new InputError('Each route needs a path and weight.');
+    }
+    const path = typeof route.path === 'string' ? route.path.trim() : '';
+    if (!path) throw new InputError('Route ' + (index + 1) + ' needs a path.');
+    const weight = number(route.weight, 'Route ' + (index + 1) + ' weight', 1, 100);
+    total += weight;
+    let url;
+    try {
+      url = /^https?:\/\//i.test(path) ? new URL(path) : new URL(path, base);
+    } catch {
+      throw new InputError('Route ' + (index + 1) + ' path is invalid.');
+    }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+      throw new InputError('Route ' + (index + 1) + ' must be HTTP or HTTPS without embedded credentials.');
+    }
+    return { path, weight, url: url.href };
+  });
+  if (total !== 100) throw new InputError('Route weights must add up to 100%.');
+  return routes;
+}
+
 function buildCase(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InputError('Enter test settings.');
   const { method, profile } = input;
-  let url;
-  try { url = new URL(input.url); } catch { throw new InputError('Enter an absolute HTTP or HTTPS URL.'); }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+  let base;
+  try { base = new URL(input.url); } catch { throw new InputError('Enter an absolute HTTP or HTTPS URL.'); }
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
     throw new InputError('Use an HTTP or HTTPS URL and put credentials in request headers.');
   }
   if (!methods.includes(method)) throw new InputError('Choose an HTTP method.');
@@ -86,10 +161,16 @@ function buildCase(input) {
   const smoke = profile === 'smoke';
   const ramping = profiles[profile].executor === 'ramping-vus';
   const peak = number(input.users, 'Virtual users', 1, 100);
+  const routes = parseRoutes(input, base);
+  if (peak < routes.length) {
+    throw new InputError('Virtual users must be at least the number of routes so each path gets traffic.');
+  }
+  const shares = allocateVUs(peak, routes.map((route) => route.weight));
   let duration;
   let stageList;
+  let baseline = 0;
   if (ramping && hasTimeline(input)) {
-    const baseline = number(input.baseline, 'Baseline VUs', 0, peak);
+    baseline = number(input.baseline, 'Baseline VUs', 0, peak);
     const rampUp = number(input.rampUp, 'Ramp up', 1, 3600);
     const hold = number(input.hold, 'Peak hold', 1, 14400);
     const rampDown = number(input.rampDown, 'Ramp down', 1, 3600);
@@ -98,12 +179,11 @@ function buildCase(input) {
     if (duration < 5 || duration > 14400) throw new InputError('Timeline total must be between 5 and 14400 seconds.');
   } else {
     duration = number(input.duration, 'Duration', smoke ? 1 : 5, 14400);
-    if (ramping) stageList = derivedStages(duration, Math.max(1, Math.ceil(peak / 4)), peak, profile);
+    if (ramping) {
+      baseline = Math.max(1, Math.ceil(peak / 4));
+      stageList = derivedStages(duration, baseline, peak, profile);
+    }
   }
-  const request = {
-    name: 'request', kind: 'http', method, url: '{{env.WEB_TARGET}}', statuses: [status],
-    params: { timeout: '10s', redirects: 0, responseType: 'none' },
-  };
   let headers;
   try {
     headers = input.headers ? JSON.parse(input.headers) : {};
@@ -111,27 +191,50 @@ function buildCase(input) {
         !Object.entries(headers).every(([key, value]) => /^[!#$%&'*+.^_`|~\da-z-]+$/i.test(key) &&
           typeof value === 'string' && !/[\r\n]/.test(value))) throw new Error();
   } catch { throw new InputError('Headers must be a JSON object with string values.'); }
-  if (Object.keys(headers).length) request.headers = '{{vars.requestHeaders}}';
-  if (typeof input.body === 'string' && input.body.length && !['GET', 'HEAD'].includes(method)) {
-    request.body = '{{vars.requestBody}}';
+  const vars = { requestHeaders: headers, requestBody: input.body };
+  const usedNames = new Set();
+  const scenarios = {};
+  for (const [index, route] of routes.entries()) {
+    const name = scenarioName(route.path, index, usedNames);
+    const vus = shares[index];
+    const urlKey = 'url_' + name;
+    vars[urlKey] = route.url;
+    const request = {
+      name: 'request', kind: 'http', method, url: '{{vars.' + urlKey + '}}', statuses: [status],
+      params: { timeout: '10s', redirects: 0, responseType: 'none' },
+    };
+    if (Object.keys(headers).length) request.headers = '{{vars.requestHeaders}}';
+    if (typeof input.body === 'string' && input.body.length && !['GET', 'HEAD'].includes(method)) {
+      request.body = '{{vars.requestBody}}';
+    }
+    const share = peak > 0 ? vus / peak : 0;
+    const workload = smoke
+      ? { vus, iterations: Math.max(1, vus), maxDuration: duration + 's', gracefulStop: '10s' }
+      : ramping
+        ? {
+          startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s',
+          stages: scaleStages(stageList, share),
+        }
+        : { vus, duration: duration + 's', gracefulStop: '10s' };
+    scenarios[name] = {
+      profile,
+      workload,
+      tags: { route: name, weight: String(route.weight) },
+      steps: smoke ? [request] : [request, { name: 'pace', kind: 'sleep', seconds: 0.25 }],
+    };
   }
-  const workload = smoke
-    ? { vus: peak, iterations: peak, maxDuration: duration + 's', gracefulStop: '10s' }
-    : ramping
-      ? { startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s', stages: stageList }
-      : { vus: peak, duration: duration + 's', gracefulStop: '10s' };
   const latencyThreshold = 'p(95)<=' + p95;
   const config = {
     name: 'web-http',
-    vars: { requestHeaders: headers, requestBody: input.body },
+    vars,
     thresholds: {
       http_req_duration: [profile === 'breakpoint'
         ? { threshold: latencyThreshold, abortOnFail: true, delayAbortEval: '2s' } : latencyThreshold],
       perf_transaction_failed: ['rate<=' + errorRate / 100],
     },
-    scenarios: { http: { profile, workload, steps: smoke ? [request] : [request, { name: 'pace', kind: 'sleep', seconds: 0.25 }] } },
+    scenarios,
   };
-  return { config, url: url.href, duration };
+  return { config, url: base.href, duration, routes, shares };
 }
 
 function reply(res, status, value) {
@@ -189,7 +292,7 @@ async function series(stream, duration) {
 }
 
 async function run(input, signal) {
-  const { config, url, duration } = buildCase(input);
+  const { config, url, duration, routes, shares } = buildCase(input);
   const directory = await mkdtemp(join(tmpdir(), 'k6-web-'));
   try {
     const source = join(directory, 'case.json');
@@ -197,7 +300,7 @@ async function run(input, signal) {
     await writeFile(source, JSON.stringify(config));
     const script = await generate(source, join(directory, 'case.js'));
     const { code, samples } = await execute(script, {
-      ...process.env, WEB_TARGET: url, PERF_REPORT: reportPath,
+      ...process.env, PERF_REPORT: reportPath,
     }, duration, signal);
     if (signal.aborted) return null;
     let report;
@@ -207,7 +310,10 @@ async function run(input, signal) {
       return { status: 'error', message: 'k6 exited before writing a report. Check your k6 installation and request settings.' };
     }
     const result = code === 0 ? 'passed' : code === 99 ? 'failed' : 'error';
-    return { status: result, report, samples, profile: input.profile, target: url, method: input.method };
+    return {
+      status: result, report, samples, profile: input.profile, target: url, method: input.method,
+      routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index] })),
+    };
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 4, retryDelay: 75 });
   }
@@ -231,7 +337,9 @@ const app = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     return res.end(content);
   }
-  if (req.method === 'GET' && path === '/demo/health') return reply(res, 200, { status: 'ready' });
+  if (req.method === 'GET' && (path === '/demo/health' || path === '/demo/home' || path === '/demo/product' || path === '/demo/blog')) {
+    return reply(res, 200, { status: 'ready', path });
+  }
   if (req.method !== 'POST' || path !== '/api/run') return reply(res, 404, { message: 'Route not found.' });
   if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
     return reply(res, 403, { message: 'Open and run the test from the local dashboard.' });
