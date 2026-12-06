@@ -29,7 +29,6 @@ button, input, select, textarea { font: inherit; }
 .top { flex: none; background: #17182e; color: #fff; border-bottom: 1px solid #292944; }
 .bar { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 52px; gap: 16px; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
-.logo { width: 32px; height: 32px; border-radius: 8px; display: block; }
 .bar h1 { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; font-size: 15px; font-weight: 550; letter-spacing: -.02em; color: #d5d5e6; white-space: nowrap; }
 .connection { display: flex; align-items: center; gap: 8px; color: #e3e3f2; font-size: 13px; }
 .connection span { width: 8px; height: 8px; border-radius: 50%; background: #64d3ab; box-shadow: 0 0 0 3px #64d3ab21; }
