@@ -210,3 +210,37 @@ test('rejects an unknown scenario before emitting script', async (t) => {
   await assert.rejects(generate(resolve('examples/commerce.json'), join(directory, 'out.js'),
     { scenario: 'missing' }), /Unknown scenario/);
 });
+
+test('builds a well-formed PDF run report with escaped text and multiple pages', async () => {
+  const { buildReportPdf } = await import('../web/report-pdf.js');
+  const checks = Array.from({ length: 60 }, (_, i) => ({ name: 'step (' + i + ') \\ succeeded → ok', passes: i % 7 ? 5 : 0, fails: i % 7 ? 0 : 2 }));
+  const result = {
+    status: 'failed', profile: 'load', method: 'GET', target: 'http://127.0.0.1:4173/' + 'x'.repeat(200),
+    requestIssues: ['HTTP 401. Check the credentials – “Headers”.'],
+    routes: [{ path: '/home', weight: 60, vus: 6 }, { path: '/blog', weight: 40, vus: 4 }],
+    samples: Array.from({ length: 30 }, (_, i) => ({ time: i, average: 100 + i * 3, count: 5 })),
+    report: {
+      case: 'web-http', scenarios: ['home', 'blog'], durationMs: 15000,
+      thresholdFailures: ['http_req_duration: p(95)<=500'], checks: { checks },
+      metrics: {
+        http_reqs: { count: 120, rate: 8 }, http_req_duration: { avg: 150, 'p(95)': 620, max: 700 },
+        perf_transaction_failed: { rate: 0.02 }, perf_transaction_successes: { count: 117 },
+      },
+    },
+  };
+  const bytes = buildReportPdf(result, { users: 10, p95: 500, errorRate: 1, status: 200 }, new Date(2026, 0, 2, 3, 4));
+  const text = Buffer.from(bytes).toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.4'));
+  assert.ok(text.trimEnd().endsWith('%%EOF'));
+  assert.ok(Number(/\/Count (\d+)/.exec(text)[1]) > 1);
+  assert.match(text, /FAILED/);
+  assert.match(text, /\\\\ succeeded -> ok/);
+  const xref = Number(/startxref\n(\d+)/.exec(text)[1]);
+  assert.equal(text.slice(xref, xref + 4), 'xref');
+  const offsets = [...text.slice(xref).matchAll(/(\d{10}) 00000 n/g)].map((match) => Number(match[1]));
+  offsets.forEach((offset, index) => assert.equal(text.slice(offset).indexOf((index + 1) + ' 0 obj'), 0));
+  const empty = buildReportPdf({ ...result, samples: [], routes: undefined, requestIssues: undefined,
+    status: 'passed', report: { ...result.report, checks: {}, thresholdFailures: [], metrics: {} } },
+  { users: 1, p95: 500, errorRate: 1, status: 200 });
+  assert.match(Buffer.from(empty).toString('latin1'), /PASSED/);
+});

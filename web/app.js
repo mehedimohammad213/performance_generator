@@ -1,3 +1,5 @@
+import { buildReportPdf, checkOutcome, checkReason, collectChecks } from '/report-pdf.js';
+
 const byId = (id) => document.getElementById(id);
 const form = byId('test-form');
 const fields = form.elements;
@@ -15,6 +17,7 @@ const descriptions = {
 };
 let controller;
 let result;
+let resultSettings;
 let history = [];
 let routeSeq = 0;
 let running = false;
@@ -297,62 +300,19 @@ function emptyPlot(title, text) {
 
 function clearResults() {
   result = undefined;
+  resultSettings = undefined;
   history = [];
   byId('requests').textContent = '—';
   byId('request-rate').textContent = 'Total sent';
   byId('latency').textContent = '—';
   byId('errors').textContent = '—';
   byId('download').disabled = true;
+  byId('download-pdf').disabled = true;
   byId('open-report').disabled = true;
   byId('run-error').hidden = true;
   byId('thresholds').replaceChildren();
   renderReport();
   draw();
-}
-
-function collectChecks(node, list = []) {
-  if (!node || typeof node !== 'object') return list;
-  const checks = node.checks;
-  if (Array.isArray(checks)) {
-    for (const check of checks) list.push(check);
-  } else if (checks && typeof checks === 'object') {
-    for (const check of Object.values(checks)) list.push(check);
-  }
-  const groups = node.groups;
-  if (Array.isArray(groups)) {
-    for (const group of groups) collectChecks(group, list);
-  } else if (groups && typeof groups === 'object') {
-    for (const group of Object.values(groups)) collectChecks(group, list);
-  }
-  return list;
-}
-
-function checkOutcome(check) {
-  const passes = Number(check.passes ?? check.passes_count ?? 0);
-  const fails = Number(check.fails ?? check.fails_count ?? 0);
-  if (fails > 0) return { label: 'Fail', tone: 'failed', passes, fails };
-  if (passes > 0) return { label: 'Pass', tone: 'passed', passes, fails };
-  return { label: 'Skipped', tone: 'idle', passes, fails };
-}
-
-function checkReason(name, outcome) {
-  if (outcome.tone === 'passed') return '';
-  if (outcome.tone === 'idle') {
-    return 'This check never ran. An earlier step likely failed and stopped the workflow.';
-  }
-  if (/runtime error$/i.test(name)) {
-    return 'The step threw a runtime error (template, network, adapter, or browser action).';
-  }
-  if (/assertion\s+\d+$/i.test(name)) {
-    return 'An expect assertion did not match the response.';
-  }
-  if (/sampled\s+/i.test(name)) {
-    return 'A sampled metric path was missing or not numeric.';
-  }
-  if (/succeeded$/i.test(name)) {
-    return 'The step returned ok: false (unexpected status, timeout, or protocol failure).';
-  }
-  return 'Check failed during the run.';
 }
 
 function metricLine(label, text) {
@@ -519,6 +479,7 @@ function show(run, settings) {
   const failures = metrics.perf_transaction_failed?.rate;
   const successes = metrics.perf_transaction_successes?.count;
   result = run;
+  resultSettings = settings;
   history = run.samples;
   state(run.status === 'passed' ? 'Passed' : run.status === 'failed' ? 'Failed' : 'Run error',
     run.status === 'passed' ? 'passed' : 'failed');
@@ -528,6 +489,7 @@ function show(run, settings) {
   byId('errors').textContent = Number.isFinite(failures) ? value(failures * 100, '%') : '—';
   byId('elapsed').textContent = value(run.report.durationMs / 1000, ' s');
   byId('download').disabled = false;
+  byId('download-pdf').disabled = false;
   byId('open-report').disabled = false;
   byId('plot-message').hidden = history.length > 0;
   if (!history.length) emptyPlot('No latency samples', 'Check the endpoint and review the run status.');
@@ -716,15 +678,25 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-byId('download').addEventListener('click', () => {
-  if (!result) return;
-  const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'k6-run.json';
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+byId('download').addEventListener('click', () => {
+  if (!result) return;
+  saveBlob(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }), 'k6-run.json');
+});
+byId('download-pdf').addEventListener('click', () => {
+  if (!result?.report || !resultSettings) return;
+  const now = new Date();
+  const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  saveBlob(new Blob([buildReportPdf(result, resultSettings, now)], { type: 'application/pdf' }),
+    'performance-report-' + stamp + '.pdf');
 });
 byId('open-report').addEventListener('click', () => {
   renderReport();

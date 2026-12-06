@@ -11,6 +11,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/report-pdf.js', ['report-pdf.js', 'text/javascript; charset=utf-8']],
   ['/assets/logo.svg', ['assets/logo.svg', 'image/svg+xml']],
 ]);
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
