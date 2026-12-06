@@ -40,18 +40,26 @@ function value(number, unit = '') {
   return Number.isFinite(number) ? numberFormat.format(number) + unit : '—';
 }
 
+const routePlaceholders = ['/home', '/product', '/blog', '/about', '/contact', '/search'];
+
+// An empty field is NaN, not 0, so unfilled inputs are never treated as values.
+function fieldNumber(name) {
+  const text = fields[name].value.trim();
+  return text === '' ? NaN : Number(text);
+}
+
 function timelineTotal() {
   return Number(fields.rampUp.value) + Number(fields.hold.value) + Number(fields.rampDown.value);
 }
 
 function timelineSummary() {
   const profile = fields.profile.value;
-  const baseline = Number(fields.baseline.value);
-  const peak = Number(fields.users.value);
-  const rampUp = Number(fields.rampUp.value);
-  const hold = Number(fields.hold.value);
-  const rampDown = Number(fields.rampDown.value);
-  const total = timelineTotal();
+  const baseline = fieldNumber('baseline');
+  const peak = fieldNumber('users');
+  const rampUp = fieldNumber('rampUp');
+  const hold = fieldNumber('hold');
+  const rampDown = fieldNumber('rampDown');
+  const total = rampUp + hold + rampDown;
   if (![baseline, peak, rampUp, hold, rampDown].every(Number.isFinite)) return '';
   if (profile === 'spike') {
     return `0 → ${baseline} VUs (${rampUp}s) → ${peak} VUs → hold ${hold}s → ${baseline} VUs → 0 (${rampDown}s). Total ${total}s.`;
@@ -65,15 +73,20 @@ function timelineSummary() {
 function collectRoutes() {
   return [...routeList.querySelectorAll('.route-row')].map((row) => ({
     path: row.querySelector('[data-field="path"]').value.trim(),
-    weight: Number(row.querySelector('[data-field="weight"]').value),
+    weight: row.querySelector('[data-field="weight"]').value.trim() === ''
+      ? NaN : Number(row.querySelector('[data-field="weight"]').value),
   }));
 }
 
 function routeSummary() {
   const routes = collectRoutes();
-  const users = Number(fields.users.value);
+  const users = fieldNumber('users');
   const totalWeight = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
   if (!routes.length) return 'Add at least one route.';
+  if (routeList.querySelector('[data-field="weight"]') &&
+      [...routeList.querySelectorAll('[data-field="weight"]')].every((input) => input.value === '')) {
+    return 'Enter a path and weight for each route. Weights must total 100%.';
+  }
   if (totalWeight !== 100) return `Weights total ${totalWeight}%. Adjust them to 100%.`;
   if (!Number.isFinite(users) || users < 1) return '';
   const shares = allocate(users, routes.map((route) => route.weight));
@@ -104,16 +117,22 @@ function allocate(total, weights) {
   return result;
 }
 
-function addRoute(path = '/', weight = 100) {
+function addRoute(path = '', weight = '') {
   const id = ++routeSeq;
   const row = document.createElement('div');
   row.className = 'route-row';
   row.dataset.id = String(id);
   row.innerHTML = `
-    <input id="route-path-${id}" data-field="path" type="text" value="${path}" placeholder="/path" aria-label="Path" required>
-    <input id="route-weight-${id}" data-field="weight" type="number" value="${weight}" min="1" max="100" placeholder="%" aria-label="Weight percent" required>
+    <input id="route-path-${id}" data-field="path" type="text" aria-label="Path" required>
+    <input id="route-weight-${id}" data-field="weight" type="number" min="1" max="100" aria-label="Weight percent" required>
     <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
   `;
+  const pathInput = row.querySelector('[data-field="path"]');
+  const weightInput = row.querySelector('[data-field="weight"]');
+  pathInput.value = path;
+  pathInput.placeholder = routePlaceholders[routeList.children.length % routePlaceholders.length];
+  weightInput.value = weight;
+  weightInput.placeholder = routeList.children.length === 0 ? '60' : '20';
   row.querySelector('[data-remove]').addEventListener('click', () => {
     if (routeList.children.length <= 1) return;
     row.remove();
@@ -193,7 +212,7 @@ function updateForm() {
     fields[name].disabled = !timed;
     fields[name].required = timed;
   }
-  if (timed && Number(fields.baseline.value) > Number(fields.users.value)) {
+  if (timed && fieldNumber('baseline') > fieldNumber('users')) {
     fields.baseline.value = Math.max(0, Math.floor(Number(fields.users.value) / 4));
   }
   fields.body.disabled = ['GET', 'HEAD'].includes(fields.method.value);
@@ -207,12 +226,25 @@ function updateForm() {
   }
 }
 
+// Start with empty fields, except the single default route (path "/" at 100%).
+// The grey placeholders show example values.
+function blank() {
+  form.reset();
+  requestFieldError('headers');
+  requestFieldError('body');
+  resetRoutes([{ path: '/', weight: 100 }]);
+}
+
 function demo() {
   form.reset();
   requestFieldError('headers');
   requestFieldError('body');
   fields.url.value = location.origin;
   fields.users.value = 10;
+  fields.duration.value = 15;
+  fields.status.value = 200;
+  fields.p95.value = 500;
+  fields.errorRate.value = 1;
   fields.baseline.value = 2;
   fields.rampUp.value = 4;
   fields.hold.value = 7;
@@ -726,7 +758,8 @@ byId('add-route').addEventListener('click', () => {
   if (running) return;
   const routes = collectRoutes();
   const used = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
-  addRoute('/', Math.max(1, Math.min(100, Math.max(0, 100 - used) || 10)));
+  const remaining = 100 - used;
+  addRoute('', used > 0 && remaining >= 1 ? remaining : '');
 });
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', updateForm);
@@ -737,4 +770,4 @@ for (const name of ['users', 'baseline', 'rampUp', 'hold', 'rampDown']) {
   fields[name].addEventListener('input', updateForm);
 }
 new ResizeObserver(draw).observe(chart);
-demo();
+blank();
