@@ -647,7 +647,13 @@ form.addEventListener('submit', async (event) => {
   setRunning(true);
   controller = new AbortController();
   const start = performance.now();
-  const elapsed = () => { byId('elapsed').textContent = value((performance.now() - start) / 1000, ' s'); };
+  const loaderElapsed = byId('loader-elapsed');
+  const elapsed = () => {
+    const ms = performance.now() - start;
+    byId('elapsed').textContent = value(ms / 1000, ' s');
+    const formatted = formatElapsed(ms);
+    if (loaderElapsed.textContent !== formatted) loaderElapsed.textContent = formatted;
+  };
   elapsed();
   const ticker = setInterval(elapsed, 250);
   try {

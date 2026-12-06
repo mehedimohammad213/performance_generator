@@ -340,7 +340,7 @@ button:disabled { cursor: default; opacity: .49; }
 .page-loader-card .spinner { margin-bottom: 8px; }
 .page-loader-card strong { font-size: 16px; letter-spacing: -.02em; }
 .page-loader-card span { color: var(--muted); font-size: 13px; line-height: 1.45; }
-.page-loader-card .secondary { width: 100%; min-height: 40px; margin-top: 12px; }
+.page-loader-card .secondary { width: 100%; min-height: 40px; }
 #cancel,
 #close-report {
   border-color: #d23b52;
@@ -560,22 +560,26 @@ body.prompt-open { overflow: hidden; }
   font-size: 14px;
   line-height: 1.5;
 }
+.loader-timer,
 .busy-timer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 18px;
   padding: 12px 14px;
   border: 1px solid #e4e1f8;
   border-radius: 12px;
   background: #f6f4ff;
 }
+.loader-timer { width: 100%; margin: 8px 0 4px; }
+.busy-timer { margin: 0 0 18px; }
+.loader-timer span,
 .busy-timer span {
   color: #5143b6;
   font-size: 13px;
   font-weight: 600;
 }
+.loader-timer strong,
 .busy-timer strong {
   font: 700 1.35rem/1 var(--mono);
   letter-spacing: -.04em;
