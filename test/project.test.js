@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { fixture, grpcFixture } from '../examples/local-server.js';
@@ -55,6 +57,54 @@ test('generates every load profile and validates scripts with k6 when installed'
     assert.match(code, new RegExp(profiles[profile].executor));
     if (k6Available) await exec(binary, ['inspect', script]);
   }
+});
+
+test('dashboard identifies missing request fields from unexpected HTTP responses', { skip: !k6Available, timeout: 20000 }, async (t) => {
+  const target = await listen(t, createServer(async (req, res) => {
+    if (req.method === 'GET') {
+      res.writeHead(200).end();
+      return;
+    }
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    res.writeHead(!req.headers.authorization ? 401 : !body ? 422 : 200).end();
+  }));
+  const dashboard = spawn(process.execPath, ['src/web.js'], {
+    env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+  });
+  t.after(() => dashboard.kill());
+  const lines = createInterface({ input: dashboard.stdout });
+  const [startup] = await once(lines, 'line', { signal: t.signal });
+  const endpoint = new URL('/api/run', startup.match(/http:\/\/\S+$/)[0]);
+  const settings = {
+    url: 'http://127.0.0.1:' + target, method: 'POST', profile: 'smoke',
+    status: 200, users: 1, duration: 5, p95: 500, errorRate: 1,
+  };
+  async function submit(fields) {
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...settings, ...fields }), signal: t.signal,
+    });
+    return { status: response.status, data: await response.json() };
+  }
+
+  const invalid = await submit({ headers: '{bad' });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.data.field, 'headers');
+  assert.match(invalid.data.message, /Headers as a JSON object/);
+
+  const missingHeaders = await submit({ headers: ' ' });
+  assert.equal(missingHeaders.status, 200);
+  assert.match(missingHeaders.data.requestIssues.join(' '), /HTTP 401.*Headers is empty/);
+
+  const missingBody = await submit({ headers: '{"Authorization":"Bearer test"}' });
+  assert.match(missingBody.data.requestIssues.join(' '), /HTTP 422.*Body is empty/);
+
+  const expectedRejection = await submit({ status: 401 });
+  assert.deepEqual(expectedRejection.data.requestIssues, []);
+  const validEmptyRequest = await submit({ method: 'GET' });
+  assert.equal(validEmptyRequest.data.status, 'passed');
+  assert.deepEqual(validEmptyRequest.data.requestIssues, []);
 });
 
 test('runs an authenticated HTTP workflow with polling, typed input and metrics', { skip: !k6Available }, async (t) => {

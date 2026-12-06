@@ -194,6 +194,8 @@ function updateForm() {
     fields.baseline.value = Math.max(0, Math.floor(Number(fields.users.value) / 4));
   }
   fields.body.disabled = ['GET', 'HEAD'].includes(fields.method.value);
+  byId('body-hint').textContent = fields.body.disabled ? 'Unavailable for ' + fields.method.value : 'Optional';
+  if (fields.body.disabled) requestFieldError('body');
   setHelp('profile-description', descriptions[profile]);
   setHelp('timeline-summary', timed ? timelineSummary() : '');
   setHelp('route-summary', routeSummary());
@@ -204,6 +206,8 @@ function updateForm() {
 
 function demo() {
   form.reset();
+  requestFieldError('headers');
+  requestFieldError('body');
   fields.url.value = location.origin;
   fields.users.value = 10;
   fields.baseline.value = 2;
@@ -532,7 +536,9 @@ function show(run, settings) {
     threshold('Failure rate at or below ' + value(settings.errorRate, '%'), Number.isFinite(failures) ? failures <= settings.errorRate / 100 : null),
     threshold('At least one successful request', (successes ?? 0) > 0),
   );
-  if (run.status === 'error') errorMessage('k6 did not complete the run. Review the available metrics.');
+  const messages = [...(run.requestIssues ?? [])];
+  if (run.status === 'error') messages.unshift('k6 did not complete the run. Review the available metrics.');
+  if (messages.length) errorMessage(messages.join('\n'));
   renderReport();
   draw();
 }
@@ -541,6 +547,20 @@ function errorMessage(message) {
   const output = byId('run-error');
   output.textContent = message;
   output.hidden = false;
+}
+
+function requestFieldError(field, message = '') {
+  const input = fields[field];
+  const output = byId(field + '-error');
+  output.hidden = !message;
+  output.textContent = message;
+  if (message) {
+    input.setAttribute('aria-invalid', 'true');
+    byId('request-details').open = true;
+    input.focus();
+  } else {
+    input.removeAttribute('aria-invalid');
+  }
 }
 
 function formatElapsed(ms) {
@@ -647,6 +667,7 @@ form.addEventListener('submit', async (event) => {
   setRunning(true);
   controller = new AbortController();
   const start = performance.now();
+  let fieldError;
   const loaderElapsed = byId('loader-elapsed');
   const elapsed = () => {
     const ms = performance.now() - start;
@@ -664,6 +685,12 @@ form.addEventListener('submit', async (event) => {
     const data = await response.json();
     if (response.status === 409 || data.code === 'busy') {
       showBusyConflict(data);
+      return;
+    }
+    if (response.status === 400 && ['headers', 'body'].includes(data.field)) {
+      fieldError = data;
+      state('Check request', 'failed');
+      emptyPlot('Check request settings', 'Fix the highlighted field and run the test again.');
       return;
     }
     if (!response.ok || !data.report) throw new Error(data.message ?? 'The test did not return a report.');
@@ -685,6 +712,7 @@ form.addEventListener('submit', async (event) => {
     clearInterval(ticker);
     controller = undefined;
     setRunning(false);
+    if (fieldError) requestFieldError(fieldError.field, fieldError.message);
   }
 });
 
@@ -730,6 +758,9 @@ byId('add-route').addEventListener('click', () => {
 });
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', updateForm);
+for (const name of ['headers', 'body']) {
+  fields[name].addEventListener('input', () => requestFieldError(name));
+}
 for (const name of ['users', 'baseline', 'rampUp', 'hold', 'rampDown']) {
   fields[name].addEventListener('input', updateForm);
 }

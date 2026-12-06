@@ -153,6 +153,8 @@ details[open] .extended {
 }
 .extended { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .extended label { margin: 0 0 5px; }
+.field-error { margin: 5px 0 0; color: #8a2941; font-size: 13px; }
+textarea[aria-invalid="true"] { border-color: #8a2941; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fields:has(> #duration-field[hidden]) > div:first-child { grid-column: 1 / -1; }
 .criteria-fields {
@@ -399,7 +401,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .threshold-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
 .threshold-row:first-child { border-top: 0; }
 .threshold-row .badge { flex: none; }
-.error-message { margin: 0 var(--pad) 16px; color: #8a2941; background: #fdf0f3; border-radius: 8px; padding: 10px 12px; font-size: 13px; flex: none; }
+.error-message { margin: 0 var(--pad) 16px; color: #8a2941; background: #fdf0f3; border-radius: 8px; padding: 10px 12px; font-size: 13px; flex: none; white-space: pre-line; }
 .drawer-backdrop {
   position: fixed;
   inset: 0;

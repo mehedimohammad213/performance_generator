@@ -35,16 +35,18 @@
                   </select>
                   <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
                 </div>
-                <details>
+                <details id="request-details">
                   <summary>Request headers and body</summary>
                   <div class="extended">
                     <div>
-                      <label for="headers">Headers <span class="muted">JSON</span></label>
-                      <textarea id="headers" name="headers" rows="4" placeholder='{"Authorization": "Bearer …"}' spellcheck="false"></textarea>
+                      <label for="headers">Headers <span class="muted">Optional JSON</span></label>
+                      <textarea id="headers" name="headers" rows="4" placeholder='{"Authorization": "Bearer …"}' spellcheck="false" aria-describedby="headers-error"></textarea>
+                      <p class="field-error" id="headers-error" role="alert" hidden></p>
                     </div>
                     <div>
-                      <label for="body">Body</label>
-                      <textarea id="body" name="body" rows="4" placeholder='{"example": true}' spellcheck="false"></textarea>
+                      <label for="body">Body <span class="muted" id="body-hint">Optional</span></label>
+                      <textarea id="body" name="body" rows="4" placeholder='{"example": true}' spellcheck="false" aria-describedby="body-hint body-error"></textarea>
+                      <p class="field-error" id="body-error" role="alert" hidden></p>
                     </div>
                   </div>
                 </details>

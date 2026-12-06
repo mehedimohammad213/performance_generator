@@ -15,7 +15,32 @@ const assets = new Map([
 ]);
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-class InputError extends Error {}
+class InputError extends Error {
+  constructor(message, field) {
+    super(message);
+    this.field = field;
+  }
+}
+
+function parseHeaders(value) {
+  if (value == null || (typeof value === 'string' && !value.trim())) return {};
+  let headers;
+  try {
+    if (typeof value === 'string') headers = JSON.parse(value);
+  } catch { /* Report the expected format below. */ }
+  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+    throw new InputError('Enter Headers as a JSON object, for example {"Content-Type": "application/json"}.', 'headers');
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    if (!/^[!#$%&'*+.^_`|~\da-z-]+$/i.test(name)) {
+      throw new InputError('Check the header names. Use names such as Authorization or Content-Type without spaces.', 'headers');
+    }
+    if (typeof value !== 'string' || /[\r\n]/.test(value)) {
+      throw new InputError('The ' + name + ' header needs a quoted string value on one line.', 'headers');
+    }
+  }
+  return headers;
+}
 
 function number(value, label, min, max, integer = true) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
@@ -185,13 +210,11 @@ function buildCase(input) {
       stageList = derivedStages(duration, baseline, peak, profile);
     }
   }
-  let headers;
-  try {
-    headers = input.headers ? JSON.parse(input.headers) : {};
-    if (!headers || typeof headers !== 'object' || Array.isArray(headers) ||
-        !Object.entries(headers).every(([key, value]) => /^[!#$%&'*+.^_`|~\da-z-]+$/i.test(key) &&
-          typeof value === 'string' && !/[\r\n]/.test(value))) throw new Error();
-  } catch { throw new InputError('Headers must be a JSON object with string values.'); }
+  const headers = parseHeaders(input.headers);
+  const acceptsBody = !['GET', 'HEAD'].includes(method);
+  if (acceptsBody && input.body != null && typeof input.body !== 'string') {
+    throw new InputError('Enter the request Body as text, such as {"example": true} for a JSON API.', 'body');
+  }
   const vars = { requestHeaders: headers, requestBody: input.body };
   const usedNames = new Set();
   const scenarios = {};
@@ -205,7 +228,7 @@ function buildCase(input) {
       params: { timeout: '10s', redirects: 0, responseType: 'none' },
     };
     if (Object.keys(headers).length) request.headers = '{{vars.requestHeaders}}';
-    if (typeof input.body === 'string' && input.body.length && !['GET', 'HEAD'].includes(method)) {
+    if (acceptsBody && input.body) {
       request.body = '{{vars.requestBody}}';
     }
     const share = peak > 0 ? vus / peak : 0;
@@ -268,18 +291,21 @@ async function execute(script, env, duration, signal) {
     child.once('error', (cause) => { error = cause; });
     child.once('close', (code) => error ? reject(error) : resolve(code));
   });
-  const [code, samples] = await Promise.all([exit, series(child.stdout, duration)]);
-  return { code, samples };
+  const [code, metrics] = await Promise.all([exit, readMetrics(child.stdout, duration)]);
+  return { code, ...metrics };
 }
 
-async function series(stream, duration) {
+async function readMetrics(stream, duration) {
   const groups = new Map();
+  const clientErrors = new Set();
   const width = Math.max(1, Math.ceil(duration / 48));
   let first;
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   for await (const line of lines) {
     if (!line.startsWith('{"metric":"http_req_duration","type":"Point"')) continue;
     const record = JSON.parse(line);
+    const status = Number(record.data.tags?.status);
+    if (status >= 400 && status < 500) clientErrors.add(status);
     const time = Date.parse(record.data.time);
     first ??= time;
     const bucket = Math.max(0, Math.floor((time - first) / 1000 / width));
@@ -288,8 +314,44 @@ async function series(stream, duration) {
     item.count++;
     groups.set(bucket, item);
   }
-  return [...groups.entries()].sort(([a], [b]) => a - b)
+  const samples = [...groups.entries()].sort(([a], [b]) => a - b)
     .map(([time, item]) => ({ time: time * width, average: item.total / item.count, count: item.count }));
+  return { samples, clientErrors: [...clientErrors].sort((a, b) => a - b) };
+}
+
+function requestIssues(clientErrors, settings, headers) {
+  const acceptsBody = !['GET', 'HEAD'].includes(settings.method);
+  const missingBody = acceptsBody && !settings.body?.trim();
+  const missingHeaders = Object.keys(headers).length === 0;
+  const issues = [];
+  for (const status of clientErrors) {
+    if (status === settings.status) continue;
+    let hint;
+    if (status === 401 || status === 403) {
+      hint = missingHeaders
+        ? 'Headers is empty. Add the authorization header or API key required by this endpoint, and check that it grants access.'
+        : 'Check the credentials in Headers and confirm they grant access to this endpoint.';
+    } else if (status === 415) {
+      const hasContentType = Object.keys(headers).some((name) => name.toLowerCase() === 'content-type');
+      hint = hasContentType
+        ? 'Check that Content-Type in Headers matches the format this endpoint accepts.'
+        : 'Add the Content-Type header required by this endpoint, such as application/json for a JSON API.';
+      if (missingBody) hint += ' Body is empty. Enter the payload if the endpoint requires one.';
+    } else if (status === 411) {
+      hint = acceptsBody
+        ? 'The endpoint requires a request length. Check the payload in Body and the endpoint’s requirements.'
+        : 'The endpoint requires a request length. Check which HTTP method it expects.';
+    } else if (status === 400 || status === 422) {
+      const empty = [];
+      if (missingHeaders) empty.push('Headers');
+      if (missingBody) empty.push('Body');
+      hint = empty.length
+        ? empty.join(' and ') + (empty.length === 1 ? ' is' : ' are') + ' empty. Check which request fields this endpoint requires.'
+        : 'Check the required request headers' + (acceptsBody ? ' and Body fields' : '') + ' for this endpoint.';
+    }
+    if (hint) issues.push('HTTP ' + status + '. ' + hint);
+  }
+  return issues;
 }
 
 async function run(input, signal) {
@@ -300,7 +362,7 @@ async function run(input, signal) {
     const reportPath = join(directory, 'report.json');
     await writeFile(source, JSON.stringify(config));
     const script = await generate(source, join(directory, 'case.js'));
-    const { code, samples } = await execute(script, {
+    const { code, samples, clientErrors } = await execute(script, {
       ...process.env, PERF_REPORT: reportPath,
     }, duration, signal);
     if (signal.aborted) return null;
@@ -313,6 +375,7 @@ async function run(input, signal) {
     const result = code === 0 ? 'passed' : code === 99 ? 'failed' : 'error';
     return {
       status: result, report, samples, profile: input.profile, target: url, method: input.method,
+      requestIssues: requestIssues(clientErrors, input, config.vars.requestHeaders),
       routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index] })),
     };
   } finally {
@@ -379,7 +442,8 @@ const app = createServer(async (req, res) => {
     const message = error instanceof InputError ? error.message : error.code === 'ENOENT'
       ? 'k6 was not found. Make sure k6 is on your PATH or set K6_BINARY.'
       : 'The local runner could not complete this test.';
-    reply(res, error instanceof InputError ? 400 : 500, { message });
+    const field = error instanceof InputError ? error.field : undefined;
+    reply(res, error instanceof InputError ? 400 : 500, { message, field });
   } finally {
     busy = false;
     busySince = 0;
