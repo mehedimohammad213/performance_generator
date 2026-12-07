@@ -801,6 +801,9 @@ byId('cancel').addEventListener('click', () => {
   controller.abort();
 });
 byId('example').addEventListener('click', () => { if (!running) demo(); });
+const testTypes = byId('test-types');
+byId('open-test-types').addEventListener('click', () => testTypes.showModal());
+byId('close-test-types').addEventListener('click', () => testTypes.close());
 byId('add-route').addEventListener('click', () => {
   if (running) return;
   const routes = collectRoutes();

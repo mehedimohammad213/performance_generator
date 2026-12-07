@@ -21,7 +21,10 @@
         <section class="panel configuration" aria-labelledby="configuration">
           <div class="panel-head">
             <h2 id="configuration">Test configuration</h2>
-            <button class="text-button" id="example" type="button">Use demo</button>
+            <div class="configuration-actions">
+              <button class="secondary" id="open-test-types" type="button" aria-haspopup="dialog">Supported tests</button>
+              <button class="text-button" id="example" type="button">Use demo</button>
+            </div>
           </div>
           <form id="test-form">
             <div class="form-body">
@@ -145,6 +148,45 @@
         </section>
       </div>
     </main>
+    <dialog class="drawer test-types" id="test-types" aria-labelledby="test-types-title" closedby="any">
+      <div class="drawer-head">
+        <h2 id="test-types-title">Supported tests</h2>
+        <button class="secondary" id="close-test-types" type="button" aria-label="Close supported tests" autofocus>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+          Close
+        </button>
+      </div>
+      <div class="drawer-body">
+        <section class="report-section" aria-labelledby="dashboard-test-types">
+          <h3 id="dashboard-test-types">Run in the dashboard</h3>
+          <dl>
+            <dt>REST and HTTP routes</dt>
+            <dd>Send HTTP or HTTPS requests and split traffic across weighted routes.</dd>
+            <dt>GraphQL over HTTP</dt>
+            <dd>Send a POST with <code>query</code> and <code>variables</code> in the JSON body. Use the CLI to check fields or errors in the response.</dd>
+            <dt>SOAP over HTTP</dt>
+            <dd>Send an XML body with the content type your endpoint expects.</dd>
+          </dl>
+        </section>
+        <section class="report-section" aria-labelledby="cli-test-types">
+          <h3 id="cli-test-types">Run from the command line</h3>
+          <dl>
+            <dt>HTTP workflows and file transfer</dt>
+            <dd>Chain requests, poll for results, assert response data, and upload or download files.</dd>
+            <dt>WebSocket and unary gRPC</dt>
+            <dd>Exchange text or JSON messages over WebSocket or call unary RPCs from proto files.</dd>
+            <dt>Browser journeys</dt>
+            <dd>Use Chromium to test clicks, navigation, and form input alongside API traffic.</dd>
+            <dt>MQTT</dt>
+            <dd>Publish and receive broker messages with the included MQTT adapter and k6 extension.</dd>
+            <dt>Other protocols</dt>
+            <dd>Use a custom adapter and compatible k6 module or extension for cases such as streaming gRPC or SQL.</dd>
+          </dl>
+        </section>
+      </div>
+    </dialog>
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
     <aside class="drawer" id="report-drawer" aria-labelledby="report-drawer-title" aria-hidden="true" hidden>
       <div class="drawer-head">
