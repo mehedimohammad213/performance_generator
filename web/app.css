@@ -357,6 +357,8 @@ button:disabled { cursor: default; opacity: .49; }
 .secondary { border: 1px solid #dcdff0; background: #fafaff; color: #393454; font-size: 13px; }
 .result-head { padding-bottom: 8px; }
 .result-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+#download-pdf,
+#close-report { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .status-line { display: flex; gap: 10px; align-items: center; margin: 0 var(--pad) 12px; min-height: 26px; flex: none; }
 #run-detail { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 650; }

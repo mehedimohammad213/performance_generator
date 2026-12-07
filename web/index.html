@@ -108,7 +108,12 @@
             <h2 id="results">Run results</h2>
             <div class="result-actions">
               <button class="secondary" id="open-report" type="button" disabled>Log / Report</button>
-              <button class="secondary" id="download-pdf" type="button" disabled>Download PDF</button>
+              <button class="secondary" id="download-pdf" type="button" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" />
+                </svg>
+                Download PDF
+              </button>
             </div>
           </div>
           <div class="status-line">
@@ -147,7 +152,12 @@
           <p class="drawer-kicker">Run log</p>
           <h2 id="report-drawer-title">Log / Report</h2>
         </div>
-        <button class="secondary" id="close-report" type="button" aria-label="Close report">Close</button>
+        <button class="secondary" id="close-report" type="button" aria-label="Close report">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+          Close
+        </button>
       </div>
       <div class="drawer-tabs" id="report-tabs" role="tablist" aria-label="Report views">
         <button id="report-tab" type="button" role="tab" aria-selected="true" aria-controls="report-content">Report</button>
