@@ -396,8 +396,11 @@ function section(title, nodes) {
 
 function renderReport() {
   const content = byId('report-content');
+  reportJsonTab.disabled = !result?.report;
   content.replaceChildren();
   if (!result?.report) {
+    setReportTab(false);
+    reportJsonData.value = '';
     const empty = document.createElement('p');
     empty.className = 'drawer-empty';
     empty.textContent = 'Run a test to see pass, fail, and threshold details here.';
@@ -733,6 +736,56 @@ byId('download-pdf').addEventListener('click', () => {
 byId('open-report').addEventListener('click', () => {
   renderReport();
   setDrawer(true);
+});
+const reportTab = byId('report-tab');
+const reportJsonTab = byId('report-json-tab');
+const reportJsonPanel = byId('report-json-panel');
+const reportJsonData = byId('report-json-data');
+const reportJsonStatus = byId('report-json-status');
+const copyReportJson = byId('copy-report-json');
+
+function setReportTab(showJson) {
+  reportTab.setAttribute('aria-selected', String(!showJson));
+  reportTab.tabIndex = showJson ? -1 : 0;
+  reportJsonTab.setAttribute('aria-selected', String(showJson));
+  reportJsonTab.tabIndex = showJson ? 0 : -1;
+  byId('report-content').hidden = showJson;
+  reportJsonPanel.hidden = !showJson;
+  reportJsonStatus.textContent = '';
+  if (showJson) reportJsonData.value = JSON.stringify(result, null, 2);
+}
+
+reportTab.addEventListener('click', () => setReportTab(false));
+reportJsonTab.addEventListener('click', () => setReportTab(true));
+byId('report-tabs').addEventListener('keydown', (event) => {
+  if (reportJsonTab.disabled) return;
+  let nextTab;
+  if (event.key === 'Home') nextTab = reportTab;
+  if (event.key === 'End') nextTab = reportJsonTab;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    nextTab = event.target === reportTab ? reportJsonTab : reportTab;
+  }
+  if (!nextTab) return;
+  event.preventDefault();
+  setReportTab(nextTab === reportJsonTab);
+  nextTab.focus();
+});
+copyReportJson.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(reportJsonData.value);
+  } catch {
+    if (reportJsonPanel.hidden || byId('report-drawer').getAttribute('aria-hidden') === 'true') return;
+    reportJsonData.focus();
+    reportJsonData.select();
+    try {
+      if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+    } catch {
+      reportJsonStatus.textContent = 'JSON selected. Use your copy shortcut.';
+      return;
+    }
+    copyReportJson.focus();
+  }
+  reportJsonStatus.textContent = 'Copied to clipboard.';
 });
 byId('close-report').addEventListener('click', () => setDrawer(false));
 byId('drawer-backdrop').addEventListener('click', () => setDrawer(false));

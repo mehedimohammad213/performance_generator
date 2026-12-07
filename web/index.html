@@ -150,8 +150,19 @@
         </div>
         <button class="secondary" id="close-report" type="button" aria-label="Close report">Close</button>
       </div>
-      <div class="drawer-body" id="report-content">
+      <div class="drawer-tabs" id="report-tabs" role="tablist" aria-label="Report views">
+        <button id="report-tab" type="button" role="tab" aria-selected="true" aria-controls="report-content">Report</button>
+        <button id="report-json-tab" type="button" role="tab" aria-selected="false" aria-controls="report-json-panel" tabindex="-1" disabled>JSON</button>
+      </div>
+      <div class="drawer-body" id="report-content" role="tabpanel" aria-labelledby="report-tab" tabindex="0">
         <p class="drawer-empty">Run a test to see pass, fail, and threshold details here.</p>
+      </div>
+      <div class="drawer-body report-json-panel" id="report-json-panel" role="tabpanel" aria-labelledby="report-json-tab" hidden>
+        <textarea id="report-json-data" aria-label="Run JSON data" readonly spellcheck="false"></textarea>
+        <div class="report-json-actions">
+          <button class="primary" id="copy-report-json" type="button">Copy JSON</button>
+          <span id="report-json-status" role="status"></span>
+        </div>
       </div>
     </aside>
     <div class="page-loader" id="page-loader" hidden>
