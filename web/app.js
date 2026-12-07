@@ -338,7 +338,6 @@ function clearResults() {
   byId('request-rate').textContent = 'Total sent';
   byId('latency').textContent = '—';
   byId('errors').textContent = '—';
-  byId('download').disabled = true;
   byId('download-pdf').disabled = true;
   byId('open-report').disabled = true;
   byId('run-error').hidden = true;
@@ -523,7 +522,6 @@ function show(run, settings) {
   byId('latency').textContent = value(latency, ' ms');
   byId('errors').textContent = Number.isFinite(failures) ? value(failures * 100, '%') : '—';
   byId('elapsed').textContent = value(run.report.durationMs / 1000, ' s');
-  byId('download').disabled = false;
   byId('download-pdf').disabled = false;
   byId('open-report').disabled = false;
   byId('plot-message').hidden = history.length > 0;
@@ -722,10 +720,6 @@ function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-byId('download').addEventListener('click', () => {
-  if (!result) return;
-  saveBlob(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }), 'k6-run.json');
-});
 byId('download-pdf').addEventListener('click', () => {
   if (!result?.report || !resultSettings) return;
   const now = new Date();
