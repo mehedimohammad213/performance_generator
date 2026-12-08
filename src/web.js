@@ -312,15 +312,43 @@ async function readInput(req, limit = 65536) {
 
 async function execute(script, env, duration, signal) {
   const binary = process.env.K6_BINARY ?? 'k6';
-  const args = ['run', '--quiet', '--no-usage-report', '--include-system-env-vars', '--out', 'json=-', script];
-  const child = spawn(binary, args, { env, signal, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  const args = ['run', '--quiet', '--no-usage-report', '--include-system-env-vars', '--out', 'json=-',
+    '--log-output=stderr', '--log-format=raw', script];
+  const child = spawn(binary, args, { env, signal, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const exit = new Promise((resolve, reject) => {
     let error;
     child.once('error', (cause) => { error = cause; });
     child.once('close', (code) => error ? reject(error) : resolve(code));
   });
-  const [code, metrics] = await Promise.all([exit, readMetrics(child.stdout, duration)]);
-  return { code, ...metrics };
+  const [code, metrics, virtualUsers] = await Promise.all([
+    exit, readMetrics(child.stdout, duration), readVirtualUsers(child.stderr),
+  ]);
+  return { code, ...metrics, virtualUsers };
+}
+
+async function readVirtualUsers(stream) {
+  const users = new Map();
+  const prefix = 'PERF_VU_RESULT ';
+  const lines = createInterface({ input: stream, crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!line.startsWith(prefix)) continue;
+    const { vu, scenario, step, status, passed } = JSON.parse(line.slice(prefix.length));
+    const user = users.get(vu) ?? { vu, passes: 0, fails: 0, requests: new Map() };
+    const key = scenario + '/' + step;
+    const request = user.requests.get(key) ?? { scenario, step, passes: 0, fails: 0, outcomes: new Map() };
+    const outcomeKey = status + '/' + passed;
+    const outcome = request.outcomes.get(outcomeKey) ?? { status, passed, count: 0 };
+    user[passed ? 'passes' : 'fails']++;
+    request[passed ? 'passes' : 'fails']++;
+    outcome.count++;
+    request.outcomes.set(outcomeKey, outcome);
+    user.requests.set(key, request);
+    users.set(vu, user);
+  }
+  return [...users.values()].sort((a, b) => a.vu - b.vu).map((user) => ({
+    ...user,
+    requests: [...user.requests.values()].map((request) => ({ ...request, outcomes: [...request.outcomes.values()] })),
+  }));
 }
 
 async function readMetrics(stream, duration) {
@@ -390,8 +418,8 @@ async function run(input, signal, useCollection) {
     const reportPath = join(directory, 'report.json');
     await writeFile(source, JSON.stringify(config));
     const script = await generate(source, join(directory, 'case.js'));
-    const { code, samples, clientErrors } = await execute(script, {
-      ...process.env, PERF_REPORT: reportPath,
+    const { code, samples, clientErrors, virtualUsers } = await execute(script, {
+      ...process.env, PERF_REPORT: reportPath, PERF_VU_RESULTS: '1',
     }, duration, signal);
     if (signal.aborted) return null;
     let report;
@@ -401,14 +429,15 @@ async function run(input, signal, useCollection) {
       return { status: 'error', message: 'k6 exited before writing a report. Check your k6 installation and request settings.' };
     }
     const result = code === 0 ? 'passed' : code === 99 ? 'failed' : 'error';
-    const summary = { status: result, report, samples, profile: input.profile, target: url };
+    const summary = { status: result, report, samples, virtualUsers, profile: input.profile, target: url };
     if (requests) {
       return { ...summary, method: [...new Set(requests.map(({ method }) => method))].join(', '), requests };
     }
     return {
       ...summary, method: input.method,
       requestIssues: requestIssues(clientErrors, input, config.vars.requestHeaders),
-      routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index] })),
+      routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index],
+        scenario: Object.keys(config.scenarios)[index] })),
     };
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 4, retryDelay: 75 });

@@ -552,6 +552,9 @@ canvas { display: block; width: 100%; height: 100%; }
   overflow-wrap: anywhere;
 }
 .report-list { display: grid; gap: 0; }
+.vu-results details { border-bottom: 1px solid var(--line); }
+.vu-results summary { width: 100%; padding: 8px 0; }
+.vu-results .report-list { padding-left: 16px; }
 .report-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

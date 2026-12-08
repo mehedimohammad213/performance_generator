@@ -187,9 +187,11 @@ async function runSteps(steps, context, tags) {
     const stepTags = { ...tags, step: template.name, kind: template.kind };
     const started = Date.now();
     let passed = false;
+    let status;
     try {
       const step = interpolate(template, context);
       const result = await handlers[step.kind](step, stepTags, context);
+      status = result?.status;
       passed = check(result, { [step.name + ' succeeded']: (item) => item?.ok === true }, stepTags);
       for (const [index, rule] of (step.expect ?? []).entries()) {
         const matched = check(result, { [step.name + ' assertion ' + (index + 1)]: (item) => matches(item, rule) }, stepTags);
@@ -209,6 +211,10 @@ async function runSteps(steps, context, tags) {
     } finally {
       stepDuration.add(Date.now() - started, stepTags);
       stepFailed.add(!passed, stepTags);
+    }
+    if (__ENV.PERF_VU_RESULTS === '1' && template.kind === 'http' && context.run.vu !== undefined) {
+      const { vu, scenario } = context.run;
+      console.log('PERF_VU_RESULT ' + JSON.stringify({ vu, scenario, step: template.name, status: status ?? null, passed }));
     }
     if (!passed && !template.continueOnFailure) return false;
     if (!passed) context.failed = true;

@@ -135,8 +135,13 @@ test('collection runner executes selected methods and requests in collection ord
   assert.match(run.results[1].issues[0], /found.*200.*404/);
 });
 
-test('dashboard identifies missing request fields from unexpected HTTP responses', { skip: !k6Available, timeout: 20000 }, async (t) => {
+test('dashboard identifies unexpected HTTP responses and reports results for 50 virtual users', { skip: !k6Available, timeout: 20000 }, async (t) => {
+  let loadRequests = 0;
   const target = await listen(t, createServer(async (req, res) => {
+    if (req.url === '/load') {
+      res.writeHead(++loadRequests % 2 ? 200 : 503).end();
+      return;
+    }
     if (req.method === 'GET') {
       res.writeHead(200).end();
       return;
@@ -181,6 +186,17 @@ test('dashboard identifies missing request fields from unexpected HTTP responses
   const validEmptyRequest = await submit({ method: 'GET' });
   assert.equal(validEmptyRequest.data.status, 'passed');
   assert.deepEqual(validEmptyRequest.data.requestIssues, []);
+
+  const load = await submit({ url: settings.url + '/load', method: 'GET', profile: 'load', users: 50 });
+  assert.equal(load.status, 200, load.data.message);
+  assert.equal(load.data.status, 'failed');
+  const users = load.data.virtualUsers;
+  assert.deepEqual(users.map(({ vu }) => vu), Array.from({ length: 50 }, (_, index) => index + 1));
+  const total = users.reduce((sum, { passes, fails }) => sum + passes + fails, 0);
+  assert.equal(total, load.data.report.metrics.http_reqs.count);
+  const outcomes = users.flatMap(({ requests }) => requests.flatMap(({ outcomes }) => outcomes));
+  assert.ok(outcomes.some(({ status, passed }) => status === 200 && passed));
+  assert.ok(outcomes.some(({ status, passed }) => status === 503 && !passed));
 });
 
 test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6Available, timeout: 20000 }, async (t) => {
@@ -214,6 +230,9 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
   assert.equal(result.status, 'passed', JSON.stringify(result.report?.thresholdFailures));
   assert.equal(result.requests.length, 50);
   assert.equal(result.report.metrics.http_reqs.count, 50);
+  assert.equal(result.virtualUsers.length, 1);
+  assert.equal(result.virtualUsers[0].passes, 50);
+  assert.deepEqual(result.virtualUsers[0].requests.map(({ step }) => step), result.requests.map(({ step }) => step));
   assert.deepEqual(calls.map(({ method }) => method), result.requests.map(({ method }) => method));
   assert.ok(calls.every(({ auth }) => auth === 'Bearer demo-token'));
   assert.doesNotMatch(JSON.stringify(result), /demo-token/);

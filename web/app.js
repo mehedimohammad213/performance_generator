@@ -479,6 +479,45 @@ function section(title, nodes) {
   return block;
 }
 
+function virtualUserResults(users, { requests, routes }) {
+  const requestLabels = new Map((requests ?? []).map(({ step, method, name }) => [step, method + ' ' + name]));
+  const routeLabels = new Map((routes ?? []).map(({ scenario, path }) => [scenario, path]));
+  const list = document.createElement('div');
+  list.className = 'vu-results';
+  const ordered = [...users].sort((a, b) => Number(b.fails > 0) - Number(a.fails > 0) || a.vu - b.vu);
+  for (const user of ordered) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `VU ${user.vu} · ${user.passes} passed · ${user.fails} failed`;
+    details.append(summary);
+    details.addEventListener('toggle', () => {
+      if (!details.open || details.childElementCount > 1) return;
+      const requestsList = document.createElement('div');
+      requestsList.className = 'report-list';
+      for (const request of user.requests) {
+        const name = requestLabels.get(request.step) ?? routeLabels.get(request.scenario) ?? request.step;
+        const statuses = request.outcomes.map(({ status, count }) => {
+          const label = status ? `HTTP ${status}` : 'No HTTP response';
+          return `${label} × ${count}`;
+        }).join(' · ');
+        const outcome = request.fails
+          ? { label: 'Failed', tone: 'failed' }
+          : { label: 'Passed', tone: 'passed' };
+        requestsList.append(reportRow(name + ' · ' + statuses, { ...outcome, passes: request.passes, fails: request.fails }));
+      }
+      details.append(requestsList);
+    });
+    list.append(details);
+  }
+  if (!users.length) {
+    const note = document.createElement('p');
+    note.className = 'report-note';
+    note.textContent = 'No virtual users recorded a request outcome.';
+    list.append(note);
+  }
+  return section('Virtual user results', [list]);
+}
+
 function renderReport() {
   const content = byId('report-content');
   reportJsonTab.disabled = !result?.report;
@@ -510,6 +549,7 @@ function renderReport() {
   );
   if (result.requests) overview.append(metricLine('Collection requests', value(result.requests.length)));
   content.append(section('Overview', [overview]));
+  if (Array.isArray(result.virtualUsers)) content.append(virtualUserResults(result.virtualUsers, result));
 
   if (failures.length) {
     const list = document.createElement('div');
