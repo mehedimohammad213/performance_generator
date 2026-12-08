@@ -3,6 +3,7 @@ import { buildReportPdf, checkOutcome, checkReason, collectChecks } from '/repor
 const byId = (id) => document.getElementById(id);
 const form = byId('test-form');
 const fields = form.elements;
+const requestDetails = byId('request-details');
 const chart = byId('chart');
 const routeList = byId('route-list');
 const addRouteButton = byId('add-route');
@@ -567,7 +568,7 @@ function requestFieldError(field, message = '') {
   output.textContent = message;
   if (message) {
     input.setAttribute('aria-invalid', 'true');
-    byId('request-details').open = true;
+    requestDetails.open = true;
     input.focus();
   } else {
     input.removeAttribute('aria-invalid');
@@ -802,6 +803,11 @@ byId('close-report').addEventListener('click', () => setDrawer(false));
 byId('drawer-backdrop').addEventListener('click', () => setDrawer(false));
 byId('busy-ok').addEventListener('click', () => setBusyPrompt(false));
 byId('busy-backdrop').addEventListener('click', () => setBusyPrompt(false));
+document.addEventListener('click', (event) => {
+  if (requestDetails.open && !event.composedPath().includes(requestDetails)) {
+    requestDetails.open = false;
+  }
+});
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (byId('busy-prompt').classList.contains('is-open')) {
