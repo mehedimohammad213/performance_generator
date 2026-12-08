@@ -347,6 +347,7 @@ button:disabled { cursor: default; opacity: .49; }
 .page-loader-card span { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .page-loader-card .secondary { width: 100%; min-height: 40px; }
 #cancel,
+#close-collection,
 #close-test-types,
 #close-report {
   border-color: #d23b52;
@@ -355,9 +356,11 @@ button:disabled { cursor: default; opacity: .49; }
   font-size: 14px;
 }
 #cancel:hover:not(:disabled),
+#close-collection:hover:not(:disabled),
 #close-test-types:hover:not(:disabled),
 #close-report:hover:not(:disabled) { background: #b82e43; border-color: #b82e43; }
 #cancel:disabled,
+#close-collection:disabled,
 #close-test-types:disabled,
 #close-report:disabled { opacity: .72; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -365,8 +368,10 @@ button:disabled { cursor: default; opacity: .49; }
 .result-head { padding-bottom: 8px; }
 .result-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 #download-pdf,
+#close-collection,
 #close-test-types,
 #close-report { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.collection-close-icon { font-size: 18px; line-height: 1; }
 .status-line { display: flex; gap: 10px; align-items: center; margin: 0 var(--pad) 12px; min-height: 26px; flex: none; }
 #run-detail { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 650; }

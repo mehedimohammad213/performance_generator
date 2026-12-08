@@ -200,7 +200,10 @@
     <dialog class="drawer modal-drawer collection-drawer" id="collection-drawer" aria-labelledby="collection-title" closedby="any">
       <div class="drawer-head">
         <h2 id="collection-title">API Test Runner</h2>
-        <button class="secondary" id="close-collection" type="button" autofocus>Close</button>
+        <button class="secondary" id="close-collection" type="button" aria-label="Close API Test Runner" autofocus>
+          <span class="collection-close-icon" aria-hidden="true">×</span>
+          Close
+        </button>
       </div>
       <div class="drawer-body collection-body">
         <fieldset id="collection-settings">
