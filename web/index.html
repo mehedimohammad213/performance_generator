@@ -7,6 +7,7 @@
     <title>ERA InfoTech — Performance Test</title>
     <link rel="stylesheet" href="/app.css">
     <script type="module" src="/app.js"></script>
+    <script type="module" src="/collections.js"></script>
   </head>
   <body>
     <header class="top">
@@ -22,13 +23,14 @@
           <div class="panel-head">
             <h2 id="configuration">Test configuration</h2>
             <div class="configuration-actions">
+              <button class="secondary" id="open-collection" type="button" aria-haspopup="dialog" aria-controls="collection-drawer">API Test Runner</button>
               <button class="secondary" id="open-test-types" type="button" aria-haspopup="dialog">Supported tests</button>
               <button class="text-button" id="example" type="button">Use demo</button>
             </div>
           </div>
           <form id="test-form">
             <div class="form-body">
-              <fieldset class="request">
+              <fieldset class="request" id="manual-request">
                 <legend>Request</legend>
                 <label for="url">Base URL</label>
                 <div class="endpoint">
@@ -63,6 +65,14 @@
                   <div class="route-list" id="route-list"></div>
                   <p class="help" id="route-summary"></p>
                 </div>
+                <section class="routes" id="k6-collection-panel" aria-labelledby="k6-collection-title" hidden>
+                  <div class="routes-head">
+                    <h3 class="timeline-title" id="k6-collection-title">Postman collection</h3>
+                  </div>
+                  <p id="k6-collection-selection" class="help" role="status"></p>
+                  <p class="help">Each virtual user runs these requests in collection order.</p>
+                  <button class="text-button" id="clear-k6-collection" type="button">Use manual routes</button>
+                </section>
                 <fieldset class="workload">
                 <legend>Workload</legend>
                 <label for="profile">Load profile</label>
@@ -92,9 +102,9 @@
               <fieldset class="criteria">
                 <legend>Pass criteria</legend>
                 <div class="fields criteria-fields">
-                  <div><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
+                  <div id="status-field"><label for="status">HTTP status</label><input id="status" name="status" type="number" value="200" min="100" max="599" required></div>
                   <div><label for="p95">P95 limit <span class="muted">ms</span></label><input id="p95" name="p95" type="number" placeholder="500" min="1" max="60000" required></div>
-                  <div><label for="errorRate">Max failures <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" placeholder="1" step="0.01" min="0" max="100" required></div>
+                  <div><label for="errorRate"><span id="error-rate-label">Max failures</span> <span class="muted">%</span></label><input id="errorRate" name="errorRate" type="number" placeholder="1" step="0.01" min="0" max="100" required></div>
                 </div>
               </fieldset>
               <div class="actions">
@@ -148,7 +158,7 @@
         </section>
       </div>
     </main>
-    <dialog class="drawer test-types" id="test-types" aria-labelledby="test-types-title" closedby="any">
+    <dialog class="drawer modal-drawer test-types" id="test-types" aria-labelledby="test-types-title" closedby="any">
       <div class="drawer-head">
         <h2 id="test-types-title">Supported tests</h2>
         <button class="secondary" id="close-test-types" type="button" aria-label="Close supported tests" autofocus>
@@ -185,6 +195,56 @@
             <dd>Use a custom adapter and compatible k6 module or extension for cases such as streaming gRPC or SQL.</dd>
           </dl>
         </section>
+      </div>
+    </dialog>
+    <dialog class="drawer modal-drawer collection-drawer" id="collection-drawer" aria-labelledby="collection-title" closedby="any">
+      <div class="drawer-head">
+        <h2 id="collection-title">API Test Runner</h2>
+        <button class="secondary" id="close-collection" type="button" autofocus>Close</button>
+      </div>
+      <div class="drawer-body collection-body">
+        <fieldset id="collection-settings">
+          <div class="collection-files">
+            <div>
+              <label for="collection-file">Postman collection</label>
+              <input id="collection-file" type="file" accept=".json,application/json">
+            </div>
+            <div>
+              <label for="collection-environment">Postman environment <span class="muted">Optional</span></label>
+              <input id="collection-environment" type="file" accept=".json,application/json">
+            </div>
+          </div>
+          <fieldset id="collection-methods" hidden>
+            <legend>HTTP methods</legend>
+            <div id="method-options" class="method-options"></div>
+          </fieldset>
+        </fieldset>
+        <p id="collection-error" class="field-error" role="alert" hidden></p>
+        <p id="collection-empty" class="help">Choose a Postman collection JSON export to load its URLs and routes.</p>
+        <div id="collection-requests" hidden>
+          <p id="collection-target" class="help" role="status"></p>
+          <div class="collection-toolbar">
+            <p id="selection-summary" class="help" aria-live="polite"></p>
+            <button id="collection-k6" class="secondary" type="button" disabled>Use all in k6</button>
+            <button id="collection-run" class="primary" type="button" disabled>Run selected requests</button>
+          </div>
+          <p class="help">Include any setup or cleanup requests your tests depend on.</p>
+          <div class="collection-progress" id="collection-progress" hidden>
+            <progress id="collection-meter" aria-label="Requests completed"></progress>
+            <p id="collection-status" class="help" role="status"></p>
+          </div>
+          <div class="collection-table">
+            <table aria-label="Collection requests and results">
+              <thead>
+                <tr>
+                  <th scope="col"><input id="select-matching" type="checkbox" aria-label="Select all matching requests"></th>
+                  <th scope="col">Method</th><th scope="col">Request and route</th><th scope="col">HTTP</th><th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody id="collection-rows"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </dialog>
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>

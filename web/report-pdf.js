@@ -426,9 +426,10 @@ export function buildReportPdf(result, settings, now = new Date()) {
       ['Failure rate', formatNumber(settings.errorRate, '%'),
         Number.isFinite(failureRate) ? formatNumber(failureRate * 100, '%') : '-',
         verdictOf(Number.isFinite(failureRate) ? failureRate <= settings.errorRate / 100 : null)],
-      ['Successful requests', 'at least 1', formatNumber(metrics.perf_transaction_successes?.count ?? 0),
+      [result.requests ? 'Successful collection iterations' : 'Successful requests', 'at least 1',
+        formatNumber(metrics.perf_transaction_successes?.count ?? 0),
         verdictOf((metrics.perf_transaction_successes?.count ?? 0) > 0)],
-      ['Expected HTTP status', formatNumber(settings.status), '-', { label: 'CONFIGURED', tone: 'idle' }],
+      ['Expected HTTP status', result.requests ? '200-399' : formatNumber(settings.status), '-', { label: 'CONFIGURED', tone: 'idle' }],
     ],
   );
   const failures = report.thresholdFailures ?? [];
@@ -445,6 +446,17 @@ export function buildReportPdf(result, settings, now = new Date()) {
         { title: 'Peak VUs', width: 90, align: 'right' },
       ],
       result.routes.map((route) => [route.path, formatNumber(route.weight, '%'), formatNumber(route.vus)]),
+    );
+  }
+  if (result.requests?.length) {
+    doc.heading('Collection requests');
+    doc.table(
+      [
+        { title: 'Method', width: 65 },
+        { title: 'Request', width: 200 },
+        { title: 'Route', width: 205 },
+      ],
+      result.requests.map(({ method, name, origin, path }) => [method, name, origin + path]),
     );
   }
 

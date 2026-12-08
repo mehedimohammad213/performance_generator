@@ -59,6 +59,82 @@ test('generates every load profile and validates scripts with k6 when installed'
   }
 });
 
+test('collection runner executes selected methods and requests in collection order', { timeout: 20000 }, async (t) => {
+  const calls = [];
+  const target = await listen(t, createServer((req, res) => {
+    calls.push([req.method, req.url]);
+    const status = req.method === 'POST' ? 201 : req.headers['x-ready'] === 'yes' ? 404 : 401;
+    res.writeHead(status).end();
+  }));
+  const dashboard = spawn(process.execPath, ['src/web.js'], {
+    env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+  });
+  t.after(() => dashboard.kill());
+  const lines = createInterface({ input: dashboard.stdout });
+  const [startup] = await once(lines, 'line', { signal: t.signal });
+  const base = startup.match(/http:\/\/\S+$/)[0];
+  const page = await fetch(base, { signal: t.signal });
+  const html = await page.text();
+  assert.match(html, /id="open-collection"[^>]*>API Test Runner<\/button>\s*<button[^>]*id="open-test-types"/);
+  assert.match(html, /<dialog[^>]*id="collection-drawer"/);
+  const legacy = await fetch(base + '/collections', { redirect: 'manual', signal: t.signal });
+  assert.equal(legacy.headers.get('location'), '/#collection-drawer');
+  const tests = (...exec) => [{ listen: 'test', script: { exec } }];
+  const item = (method, path, ...script) => ({
+    name: path,
+    request: { method, url: '{{baseUrl}}/' + path, header: [{ key: 'X-Ready', value: '{{ready}}' }] },
+    event: tests(...script),
+  });
+  const collection = {
+    info: { name: 'Mixed selection', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+    item: [
+      { name: 'Setup', item: [item('POST', 'setup',
+        'pm.test("created", () => pm.response.to.have.status(201));',
+        'pm.environment.set("ready", "yes");')] },
+      item('DELETE', 'cleanup'),
+      item('GET', 'excluded'),
+      item('GET', 'lookup', 'pm.test("found", () => pm.response.to.have.status(200));'),
+    ],
+  };
+  const environment = { values: [{ key: 'baseUrl', value: 'http://127.0.0.1:' + target, enabled: true }] };
+  const previewInput = structuredClone(collection);
+  previewInput.variable = [{ key: 'baseUrl', value: 'https://example.com' }];
+  previewInput.item[3].request.url = {
+    host: ['{{baseUrl}}'], path: ['lookup', ':id'], variable: [{ key: 'id', value: '42' }],
+    query: [{ key: 'limit', value: '5' }, { key: 'ignored', value: '1', disabled: true }],
+  };
+  const previewResponse = await fetch(base + '/api/collection-preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ collection: previewInput, environment }), signal: t.signal,
+  });
+  assert.equal(previewResponse.status, 200);
+  const { requests } = await previewResponse.json();
+  assert.equal(requests.length, 4);
+  assert.equal(requests[0].baseUrl, environment.values[0].value);
+  assert.equal(requests[3].route, '/lookup/42?limit=5');
+  assert.deepEqual(calls, []);
+  const submit = (requestIds) => fetch(base + '/api/test-runs', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ collection, environment, methods: ['GET', 'POST'], requestIds }), signal: t.signal,
+  });
+  assert.equal((await submit(['1'])).status, 400);
+  const response = await submit(['3', '0.0']);
+  assert.equal(response.status, 202);
+  const { runId } = await response.json();
+  let run;
+  do {
+    run = await (await fetch(base + '/api/test-runs/' + runId, { signal: t.signal })).json();
+    if (run.status === 'running') await new Promise((resolve) => setTimeout(resolve, 50));
+  } while (run.status === 'running');
+  assert.deepEqual(calls, [['POST', '/setup'], ['GET', '/lookup']]);
+  assert.equal(run.status, 'failed');
+  assert.equal(run.results[0].passed, 1);
+  assert.equal(run.results[1].httpStatus, 404);
+  assert.equal(run.results[1].failed, 1);
+  assert.equal(run.results[1].issues.length, 1);
+  assert.match(run.results[1].issues[0], /found.*200.*404/);
+});
+
 test('dashboard identifies missing request fields from unexpected HTTP responses', { skip: !k6Available, timeout: 20000 }, async (t) => {
   const target = await listen(t, createServer(async (req, res) => {
     if (req.method === 'GET') {
@@ -105,6 +181,42 @@ test('dashboard identifies missing request fields from unexpected HTTP responses
   const validEmptyRequest = await submit({ method: 'GET' });
   assert.equal(validEmptyRequest.data.status, 'passed');
   assert.deepEqual(validEmptyRequest.data.requestIssues, []);
+});
+
+test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6Available, timeout: 20000 }, async (t) => {
+  const calls = [];
+  const server = fixture();
+  server.on('request', (req) => calls.push({ method: req.method, auth: req.headers.authorization }));
+  const target = await listen(t, server);
+  const dashboard = spawn(process.execPath, ['src/web.js'], {
+    env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+  });
+  t.after(() => dashboard.kill());
+  const lines = createInterface({ input: dashboard.stdout });
+  const [startup] = await once(lines, 'line', { signal: t.signal });
+  const endpoint = new URL('/api/run-collection', startup.match(/http:\/\/\S+$/)[0]);
+  const collection = JSON.parse(await readFile('examples/demo.postman_collection.json', 'utf8'));
+  collection.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}' }] };
+  const requestIds = ['0', ...collection.item.slice(1).flatMap(({ item }, i) => item.map((_, j) => (i + 1) + '.' + j))];
+  const environment = { values: [
+    { key: 'baseUrl', value: 'http://127.0.0.1:' + target, enabled: true },
+    { key: 'token', value: 'demo-token', enabled: true },
+  ] };
+  const response = await fetch(endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: t.signal,
+    body: JSON.stringify({
+      profile: 'smoke', users: 1, duration: 5, p95: 1000, errorRate: 0,
+      collectionRun: { collection, environment, requestIds },
+    }),
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200, result.message);
+  assert.equal(result.status, 'passed', JSON.stringify(result.report?.thresholdFailures));
+  assert.equal(result.requests.length, 50);
+  assert.equal(result.report.metrics.http_reqs.count, 50);
+  assert.deepEqual(calls.map(({ method }) => method), result.requests.map(({ method }) => method));
+  assert.ok(calls.every(({ auth }) => auth === 'Bearer demo-token'));
+  assert.doesNotMatch(JSON.stringify(result), /demo-token/);
 });
 
 test('runs an authenticated HTTP workflow with polling, typed input and metrics', { skip: !k6Available }, async (t) => {

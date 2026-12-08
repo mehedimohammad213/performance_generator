@@ -25,6 +25,7 @@ let resultSettings;
 let history = [];
 let routeSeq = 0;
 let running = false;
+let collectionLoad;
 let busyTicker;
 let busyStartedAt = 0;
 
@@ -162,6 +163,32 @@ function resetRoutes(entries) {
   updateForm();
 }
 
+export function canSetCollectionTarget({ baseUrl, method }) {
+  return Boolean(baseUrl) && Object.hasOwn(defaultHttpStatuses, method);
+}
+
+export function setCollectionTarget(request) {
+  if (running || !canSetCollectionTarget(request)) return false;
+  collectionLoad = undefined;
+  const { baseUrl, method, route } = request;
+  fields.url.value = baseUrl;
+  fields.method.value = method;
+  fields.status.value = defaultHttpStatuses[method];
+  fields.headers.value = '';
+  fields.body.value = '';
+  requestFieldError('headers');
+  requestFieldError('body');
+  resetRoutes([{ path: route.startsWith('//') ? baseUrl + route : route, weight: 100 }]);
+  return true;
+}
+
+export function setCollectionLoad(selection) {
+  if (running) return false;
+  collectionLoad = selection;
+  updateForm();
+  return true;
+}
+
 function setControlsDisabled(disabled) {
   const skip = new Set(['cancel']);
   for (const element of form.querySelectorAll('input, select, textarea, button')) {
@@ -213,6 +240,21 @@ async function waitUntilIdle() {
 
 function updateForm() {
   if (running) return;
+  const collectionMode = Boolean(collectionLoad);
+  const manual = byId('manual-request');
+  manual.hidden = collectionMode;
+  manual.disabled = collectionMode;
+  byId('routes-panel').hidden = collectionMode;
+  byId('k6-collection-panel').hidden = !collectionMode;
+  byId('status-field').hidden = collectionMode;
+  byId('error-rate-label').textContent = collectionMode ? 'Max failed iterations' : 'Max failures';
+  fields.status.disabled = collectionMode;
+  for (const input of routeList.querySelectorAll('input')) input.disabled = collectionMode;
+  if (collectionMode) {
+    const { collection, requestIds } = collectionLoad;
+    byId('k6-collection-selection').textContent = (collection.info.name || 'Postman collection') +
+      ' · ' + requestIds.length + (requestIds.length === 1 ? ' request' : ' requests');
+  }
   const profile = fields.profile.value;
   const timed = ramping.has(profile);
   fields.users.disabled = false;
@@ -254,6 +296,7 @@ function blank() {
 }
 
 function demo() {
+  collectionLoad = undefined;
   form.reset();
   requestFieldError('headers');
   requestFieldError('body');
@@ -439,6 +482,7 @@ function renderReport() {
     metricLine('Duration', value(report.durationMs / 1000, ' s')),
     metricLine('Scenarios', (report.scenarios ?? []).join(', ') || '—'),
   );
+  if (result.requests) overview.append(metricLine('Collection requests', value(result.requests.length)));
   content.append(section('Overview', [overview]));
 
   if (failures.length) {
@@ -546,7 +590,7 @@ function show(run, settings) {
   byId('thresholds').replaceChildren(
     threshold('P95 latency at or below ' + value(settings.p95, ' ms'), Number.isFinite(latency) ? latency <= settings.p95 : null),
     threshold('Failure rate at or below ' + value(settings.errorRate, '%'), Number.isFinite(failures) ? failures <= settings.errorRate / 100 : null),
-    threshold('At least one successful request', (successes ?? 0) > 0),
+    threshold(run.requests ? 'At least one successful collection iteration' : 'At least one successful request', (successes ?? 0) > 0),
   );
   const messages = [...(run.requestIssues ?? [])];
   if (run.status === 'error') messages.unshift('k6 did not complete the run. Review the available metrics.');
@@ -648,35 +692,41 @@ form.addEventListener('submit', async (event) => {
     if (settings[key] !== undefined && settings[key] !== '') settings[key] = Number(settings[key]);
   }
   if (ramping.has(settings.profile)) settings.duration = timelineTotal();
-  settings.routes = collectRoutes();
-  const weightTotal = settings.routes.reduce((sum, route) => sum + route.weight, 0);
-  if (!settings.routes.length) {
-    errorMessage('Add at least one route.');
-    return;
-  }
-  if (weightTotal !== 100) {
-    errorMessage('Route weights must add up to 100%.');
-    return;
-  }
-  if (settings.routes.some((route) => !route.path || !Number.isFinite(route.weight) || route.weight < 1)) {
-    errorMessage('Each route needs a path and a weight of at least 1%.');
-    return;
-  }
-  let target;
-  try {
-    target = new URL(settings.url);
-  } catch {
-    errorMessage('Enter an absolute HTTP or HTTPS base URL.');
-    return;
-  }
-  if (!['http:', 'https:'].includes(target.protocol)) {
-    errorMessage('Enter an HTTP or HTTPS endpoint.');
-    return;
+  let detail;
+  if (collectionLoad) {
+    settings.collectionRun = collectionLoad;
+    detail = (collectionLoad.collection.info.name || 'Postman collection') + ' · ' + collectionLoad.requestIds.length + ' requests';
+  } else {
+    settings.routes = collectRoutes();
+    const weightTotal = settings.routes.reduce((sum, route) => sum + route.weight, 0);
+    if (!settings.routes.length) {
+      errorMessage('Add at least one route.');
+      return;
+    }
+    if (weightTotal !== 100) {
+      errorMessage('Route weights must add up to 100%.');
+      return;
+    }
+    if (settings.routes.some((route) => !route.path || !Number.isFinite(route.weight) || route.weight < 1)) {
+      errorMessage('Each route needs a path and a weight of at least 1%.');
+      return;
+    }
+    let target;
+    try { target = new URL(settings.url); }
+    catch {
+      errorMessage('Enter an absolute HTTP or HTTPS base URL.');
+      return;
+    }
+    if (!['http:', 'https:'].includes(target.protocol)) {
+      errorMessage('Enter an HTTP or HTTPS endpoint.');
+      return;
+    }
+    detail = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
   }
   clearResults();
   emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.');
   state('Running', 'running');
-  byId('run-detail').textContent = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
+  byId('run-detail').textContent = detail;
   setRunning(true);
   controller = new AbortController();
   const start = performance.now();
@@ -691,7 +741,7 @@ form.addEventListener('submit', async (event) => {
   elapsed();
   const ticker = setInterval(elapsed, 250);
   try {
-    const response = await fetch('/api/run', {
+    const response = await fetch(settings.collectionRun ? '/api/run-collection' : '/api/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings), signal: controller.signal,
     });
@@ -824,6 +874,7 @@ byId('cancel').addEventListener('click', () => {
   controller.abort();
 });
 byId('example').addEventListener('click', () => { if (!running) demo(); });
+byId('clear-k6-collection').addEventListener('click', () => setCollectionLoad(undefined));
 const testTypes = byId('test-types');
 byId('open-test-types').addEventListener('click', () => testTypes.showModal());
 byId('close-test-types').addEventListener('click', () => testTypes.close());

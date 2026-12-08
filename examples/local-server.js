@@ -4,17 +4,44 @@ import { createServer as createH2Server } from 'node:http2';
 import { pathToFileURL } from 'node:url';
 
 const html = '<!doctype html><title>Demo store</title><button id="buy">Add to cart</button><p id="status"></p><script>document.querySelector("#buy").onclick = () => document.querySelector("#status").textContent = "Added"</script>';
+const demoItemMethods = 'GET, PUT, PATCH, DELETE, HEAD, OPTIONS';
+
+async function respondToDemoItem(req, res, respond, id) {
+  if (req.method === 'OPTIONS') return res.writeHead(204, { Allow: demoItemMethods }).end();
+  if (req.method === 'DELETE') return res.writeHead(204).end();
+  if (req.method === 'GET' || req.method === 'HEAD') return respond(200, { id, name: 'Demo item ' + id, active: true });
+  if (!['POST', 'PUT', 'PATCH'].includes(req.method)) return res.writeHead(405, { Allow: demoItemMethods }).end();
+
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes <= 4096) chunks.push(chunk);
+  }
+  if (bytes > 4096) return respond(413, { message: 'Expected a JSON item under 4 KB.' });
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { return respond(400, { message: 'Expected a JSON item.' }); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return respond(400, { message: 'Expected a JSON item.' });
+  if (req.method === 'POST') return respond(201, body);
+  return respond(200, { ...body, id });
+}
 
 export function fixture() {
   let nextJob = 0;
   const jobs = new Map();
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
+    const demoItem = /^\/demo\/items\/(\d+)$/.exec(path);
     const respond = (status, object) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(object));
     };
-    if (path === '/') {
+    if (demoItem && req.method !== 'POST') {
+      await respondToDemoItem(req, res, respond, Number(demoItem[1]));
+    } else if (path === '/demo/items' && req.method === 'POST') {
+      await respondToDemoItem(req, res, respond);
+    } else if (path === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(html);
     } else if (path === '/session' && req.method === 'POST') {

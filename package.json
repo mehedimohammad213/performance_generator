@@ -4,10 +4,16 @@
   "description": "ERA InfoTech performance test generator",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "perf": "node src/cli.js",
     "web": "node src/web.js",
     "test": "node --test test/project.test.js"
+  },
+  "dependencies": {
+    "newman": "^6.2.3",
+    "postman-collection": "^4.4.0"
   }
 }

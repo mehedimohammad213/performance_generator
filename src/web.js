@@ -6,12 +6,15 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { generate } from './generator.js';
 import { profiles } from './profiles.js';
+import { getCollectionRun, startCollectionRun } from './collection-runs.js';
+import { collectionForK6, previewCollection } from './collection-plan.js';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/report-pdf.js', ['report-pdf.js', 'text/javascript; charset=utf-8']],
+  ['/collections.js', ['collections.js', 'text/javascript; charset=utf-8']],
 ]);
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -24,7 +27,7 @@ class InputError extends Error {
 
 function parseHeaders(value) {
   if (value == null || (typeof value === 'string' && !value.trim())) return {};
-  let headers;
+  let headers = value;
   try {
     if (typeof value === 'string') headers = JSON.parse(value);
   } catch { /* Report the expected format below. */ }
@@ -171,27 +174,15 @@ function parseRoutes(input, base) {
   return routes;
 }
 
-function buildCase(input) {
+function buildCase(input, useCollection) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InputError('Enter test settings.');
   const { method, profile } = input;
-  let base;
-  try { base = new URL(input.url); } catch { throw new InputError('Enter an absolute HTTP or HTTPS URL.'); }
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
-    throw new InputError('Use an HTTP or HTTPS URL and put credentials in request headers.');
-  }
-  if (!methods.includes(method)) throw new InputError('Choose an HTTP method.');
   if (!Object.hasOwn(profiles, profile)) throw new InputError('Choose a load profile.');
   const p95 = number(input.p95, 'P95 target', 1, 60000);
   const errorRate = number(input.errorRate, 'Maximum failure rate', 0, 100, false);
-  const status = number(input.status, 'Expected status', 100, 599);
   const smoke = profile === 'smoke';
   const ramping = profiles[profile].executor === 'ramping-vus';
   const peak = number(input.users, 'Virtual users', 1, 100);
-  const routes = parseRoutes(input, base);
-  if (peak < routes.length) {
-    throw new InputError('Virtual users must be at least the number of routes so each path gets traffic.');
-  }
-  const shares = allocateVUs(peak, routes.map((route) => route.weight));
   let duration;
   let stageList;
   let baseline = 0;
@@ -210,6 +201,57 @@ function buildCase(input) {
       stageList = derivedStages(duration, baseline, peak, profile);
     }
   }
+  const workload = (vus) => {
+    if (smoke) return { vus, iterations: Math.max(1, vus), maxDuration: duration + 's', gracefulStop: '10s' };
+    if (ramping) return { startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s', stages: scaleStages(stageList, vus / peak) };
+    return { vus, duration: duration + 's', gracefulStop: '10s' };
+  };
+  const latencyThreshold = 'p(95)<=' + p95;
+  const thresholds = {
+    http_req_duration: [profile === 'breakpoint'
+      ? { threshold: latencyThreshold, abortOnFail: true, delayAbortEval: '2s' } : latencyThreshold],
+    perf_transaction_failed: ['rate<=' + errorRate / 100],
+  };
+  const params = { timeout: '10s', redirects: 0, responseType: 'none' };
+  const pace = { name: 'pace', kind: 'sleep', seconds: 0.25 };
+  if (useCollection) {
+    let collection;
+    try { collection = collectionForK6(input.collectionRun); }
+    catch (error) { throw new InputError(error.message); }
+    const { title, selected } = collection;
+    const usedNames = new Set();
+    const steps = selected.map(({ method, name, path, headers, body }, index) => {
+      try { parseHeaders(headers); }
+      catch (error) { throw new InputError(method + ' ' + name + '. ' + error.message); }
+      const ref = '{{vars.requests.' + index + '.';
+      return {
+        name: scenarioName(method + ' ' + path, index, usedNames), kind: 'http', method,
+        url: ref + 'url}}', headers: ref + 'headers}}',
+        ...(body !== undefined && { body: ref + 'body}}' }),
+        params, continueOnFailure: true,
+      };
+    });
+    const config = {
+      name: 'web-collection', vars: { requests: selected }, thresholds,
+      scenarios: { collection: { profile, workload: workload(peak), steps: smoke ? steps : [...steps, pace] } },
+    };
+    const requests = selected.map(({ method, name, path, url }, index) => ({
+      method, name, path, origin: new URL(url).origin, step: steps[index].name,
+    }));
+    return { config, url: title, duration, requests };
+  }
+  let base;
+  try { base = new URL(input.url); } catch { throw new InputError('Enter an absolute HTTP or HTTPS URL.'); }
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
+    throw new InputError('Use an HTTP or HTTPS URL and put credentials in request headers.');
+  }
+  if (!methods.includes(method)) throw new InputError('Choose an HTTP method.');
+  const status = number(input.status, 'Expected status', 100, 599);
+  const routes = parseRoutes(input, base);
+  if (peak < routes.length) {
+    throw new InputError('Virtual users must be at least the number of routes so each path gets traffic.');
+  }
+  const shares = allocateVUs(peak, routes.map((route) => route.weight));
   const headers = parseHeaders(input.headers);
   const acceptsBody = !['GET', 'HEAD'].includes(method);
   if (acceptsBody && input.body != null && typeof input.body !== 'string') {
@@ -225,37 +267,23 @@ function buildCase(input) {
     vars[urlKey] = route.url;
     const request = {
       name: 'request', kind: 'http', method, url: '{{vars.' + urlKey + '}}', statuses: [status],
-      params: { timeout: '10s', redirects: 0, responseType: 'none' },
+      params,
     };
     if (Object.keys(headers).length) request.headers = '{{vars.requestHeaders}}';
     if (acceptsBody && input.body) {
       request.body = '{{vars.requestBody}}';
     }
-    const share = peak > 0 ? vus / peak : 0;
-    const workload = smoke
-      ? { vus, iterations: Math.max(1, vus), maxDuration: duration + 's', gracefulStop: '10s' }
-      : ramping
-        ? {
-          startVUs: 0, gracefulRampDown: '0s', gracefulStop: '10s',
-          stages: scaleStages(stageList, share),
-        }
-        : { vus, duration: duration + 's', gracefulStop: '10s' };
     scenarios[name] = {
       profile,
-      workload,
+      workload: workload(vus),
       tags: { route: name, weight: String(route.weight) },
-      steps: smoke ? [request] : [request, { name: 'pace', kind: 'sleep', seconds: 0.25 }],
+      steps: smoke ? [request] : [request, pace],
     };
   }
-  const latencyThreshold = 'p(95)<=' + p95;
   const config = {
     name: 'web-http',
     vars,
-    thresholds: {
-      http_req_duration: [profile === 'breakpoint'
-        ? { threshold: latencyThreshold, abortOnFail: true, delayAbortEval: '2s' } : latencyThreshold],
-      perf_transaction_failed: ['rate<=' + errorRate / 100],
-    },
+    thresholds,
     scenarios,
   };
   return { config, url: base.href, duration, routes, shares };
@@ -266,18 +294,18 @@ function reply(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-async function readInput(req) {
+async function readInput(req, limit = 65536) {
   let bytes = 0;
   const chunks = [];
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > 65536) {
+    if (bytes > limit) {
       chunks.length = 0;
       continue;
     }
     chunks.push(chunk);
   }
-  if (bytes > 65536) throw new InputError('Keep the test settings under 64 KB.');
+  if (bytes > limit) throw new InputError('Keep the test settings under ' + limit / 1024 + ' KB.');
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { throw new InputError('Invalid JSON request.'); }
 }
@@ -354,8 +382,8 @@ function requestIssues(clientErrors, settings, headers) {
   return issues;
 }
 
-async function run(input, signal) {
-  const { config, url, duration, routes, shares } = buildCase(input);
+async function run(input, signal, useCollection) {
+  const { config, url, duration, routes, shares, requests } = buildCase(input, useCollection);
   const directory = await mkdtemp(join(tmpdir(), 'k6-web-'));
   try {
     const source = join(directory, 'case.json');
@@ -373,8 +401,12 @@ async function run(input, signal) {
       return { status: 'error', message: 'k6 exited before writing a report. Check your k6 installation and request settings.' };
     }
     const result = code === 0 ? 'passed' : code === 99 ? 'failed' : 'error';
+    const summary = { status: result, report, samples, profile: input.profile, target: url };
+    if (requests) {
+      return { ...summary, method: [...new Set(requests.map(({ method }) => method))].join(', '), requests };
+    }
     return {
-      status: result, report, samples, profile: input.profile, target: url, method: input.method,
+      ...summary, method: input.method,
       requestIssues: requestIssues(clientErrors, input, config.vars.requestHeaders),
       routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index] })),
     };
@@ -403,6 +435,10 @@ const app = createServer(async (req, res) => {
   const hosts = [host + ':' + port, 'localhost:' + port];
   if (!hosts.includes(req.headers.host)) return reply(res, 403, { message: 'Open the dashboard on localhost.' });
   const path = req.url.split('?')[0];
+  if (req.method === 'GET' && path === '/collections') {
+    res.writeHead(302, { Location: '/#collection-drawer', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
   if (req.method === 'GET' && assets.has(path)) {
     const [name, type] = assets.get(path);
     let content;
@@ -415,12 +451,27 @@ const app = createServer(async (req, res) => {
     return reply(res, 200, { status: 'ready', path });
   }
   if (req.method === 'GET' && path === '/api/status') return reply(res, 200, busyStatus());
-  if (req.method !== 'POST' || path !== '/api/run') return reply(res, 404, { message: 'Route not found.' });
+  const runMatch = /^\/api\/test-runs\/([\da-f-]+)$/.exec(path);
+  if (req.method === 'GET' && runMatch) {
+    const result = getCollectionRun(runMatch[1]);
+    return result ? reply(res, 200, result) : reply(res, 404, { message: 'Test run not found.' });
+  }
+  if (req.method !== 'POST' || !['/api/run', '/api/run-collection', '/api/test-runs', '/api/collection-preview'].includes(path)) {
+    return reply(res, 404, { message: 'Route not found.' });
+  }
   if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
     return reply(res, 403, { message: 'Open and run the test from the local dashboard.' });
   }
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
     return reply(res, 415, { message: 'Send test settings as JSON.' });
+  }
+  if (path === '/api/collection-preview') {
+    try {
+      const input = await readInput(req, 5 * 1024 * 1024);
+      return reply(res, 200, previewCollection(input ?? {}));
+    } catch (error) {
+      return reply(res, 400, { message: error.message });
+    }
   }
   if (busy) {
     return reply(res, 409, {
@@ -431,11 +482,31 @@ const app = createServer(async (req, res) => {
   }
   busy = true;
   busySince = Date.now();
+  const releaseRunner = () => {
+    busy = false;
+    busySince = 0;
+  };
+  if (path === '/api/test-runs') {
+    try {
+      const input = await readInput(req, 5 * 1024 * 1024);
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        throw new InputError('Enter collection run settings.');
+      }
+      const { runId, done } = startCollectionRun(input);
+      void done.finally(releaseRunner);
+      reply(res, 202, { runId });
+    } catch (error) {
+      releaseRunner();
+      reply(res, 400, { message: error.message });
+    }
+    return;
+  }
   const controller = new AbortController();
   res.once('close', () => { if (!res.writableFinished) controller.abort(); });
   try {
-    const input = await readInput(req);
-    const result = await run(input, controller.signal);
+    const useCollection = path === '/api/run-collection';
+    const input = await readInput(req, useCollection ? 5 * 1024 * 1024 : undefined);
+    const result = await run(input, controller.signal, useCollection);
     if (!res.destroyed) reply(res, 200, result);
   } catch (error) {
     if (res.destroyed) return;
@@ -445,8 +516,7 @@ const app = createServer(async (req, res) => {
     const field = error instanceof InputError ? error.field : undefined;
     reply(res, error instanceof InputError ? 400 : 500, { message, field });
   } finally {
-    busy = false;
-    busySince = 0;
+    releaseRunner();
   }
 });
 
