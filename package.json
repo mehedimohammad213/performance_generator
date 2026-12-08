@@ -8,6 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "fixture": "node examples/local-server.js",
     "perf": "node src/cli.js",
     "web": "node src/web.js",
     "test": "node --test test/project.test.js"

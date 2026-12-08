@@ -7,7 +7,7 @@ A Node.js CLI for ERA InfoTech that turns JSON workflows into executable k6 Java
 Use Node.js 20.6 or later and k6 2.4 or later. No npm dependencies are required. Run the fixture in one terminal.
 
 ```powershell
-node examples/local-server.js
+npm run fixture
 ```
 
 Set `BASE_URL=http://127.0.0.1:8080` in the project-root `.env` file. In a second terminal, run the checkout smoke test. This command works in Bash and PowerShell.
@@ -40,7 +40,7 @@ To apply a k6 profile to the collection, click **Use all in k6** before selectin
 
 Click **Run selected requests** to execute the checked requests with Newman. The runner keeps collection order and runs the existing Postman assertions. Include setup and cleanup requests explicitly when filtering a workflow. Review HTTP status, assertion outcomes, and failure details as the run progresses. If a Postman script skips a selected request, it appears as **Skipped**.
 
-From the project directory, run `node src/web.js` and open `http://127.0.0.1:4173`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
+From the project directory, run `npm run web` and open `http://127.0.0.1:571`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
 
 ## Commands
 
