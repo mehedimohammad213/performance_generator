@@ -10,7 +10,7 @@ Use Node.js 20.6 or later and k6 2.4 or later. No npm dependencies are required.
 npm run fixture
 ```
 
-Set `BASE_URL=http://127.0.0.1:8080` in the project-root `.env` file. In a second terminal, run the checkout smoke test. This command works in Bash and PowerShell.
+Set `BASE_URL=http://127.0.0.1:9090` in the project-root `.env` file. In a second terminal, run the checkout smoke test. This command works in Bash and PowerShell.
 
 ```text
 node --env-file=.env src/cli.js run examples/commerce.json --scenario checkout --once
@@ -19,8 +19,8 @@ node --env-file=.env src/cli.js run examples/commerce.json --scenario checkout -
 Run the WebSocket, unary gRPC, and file upload scenarios.
 
 ```powershell
-$env:WS_URL = 'ws://127.0.0.1:8080/echo'
-$env:GRPC_ADDRESS = '127.0.0.1:50051'
+$env:WS_URL = 'ws://127.0.0.1:9090/echo'
+$env:GRPC_ADDRESS = '127.0.0.1:9091'
 node src/cli.js run examples/protocols.json
 ```
 
@@ -40,7 +40,7 @@ To apply a k6 profile to the collection, click **Use all in k6** before selectin
 
 Click **Run selected requests** to execute the checked requests with Newman. The runner keeps collection order and runs the existing Postman assertions. Include setup and cleanup requests explicitly when filtering a workflow. Review HTTP status, assertion outcomes, and failure details as the run progresses. If a Postman script skips a selected request, it appears as **Skipped**.
 
-From the project directory, run `npm run web` and open `http://127.0.0.1:571`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
+From the project directory, run `npm run web` and open `http://127.0.0.1:5050`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
 
 ## Commands
 
@@ -125,7 +125,7 @@ An adapter module exports a default function receiving `(input, context)`. It ca
 | Regression | Compare a candidate against a matching baseline with explicit tolerances. |
 | Configuration comparison | Repeat a controlled workload across configurations and compare the reports. |
 
-The [operations example](examples/operations.json) combines competing workloads, resource samples, and a readiness probe. For the local fixture, set `METRICS_URL` to `http://127.0.0.1:8080/metrics` and `RECOVERY_URL` to `http://127.0.0.1:8080/ready`. For infrastructure experiments, target staging and schedule the scaling event, outage, network condition, or dataset change through that environment's controls. k6 supplies the traffic and probes. Use a device tooling integration for native mobile rendering or hardware performance.
+The [operations example](examples/operations.json) combines competing workloads, resource samples, and a readiness probe. For the local fixture, set `METRICS_URL` to `http://127.0.0.1:9090/metrics` and `RECOVERY_URL` to `http://127.0.0.1:9090/ready`. For infrastructure experiments, target staging and schedule the scaling event, outage, network condition, or dataset change through that environment's controls. k6 supplies the traffic and probes. Use a device tooling integration for native mobile rendering or hardware performance.
 
 The [capacity sweep](examples/capacity.json) runs three sequential arrival rates and reports latency and dropped iterations for each level. Set meaningful rates and durations for your service. Compare the highest passing level across data sizes or resource configurations.
 

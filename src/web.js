@@ -418,7 +418,7 @@ async function run(input, signal, useCollection) {
 let busy = false;
 let busySince = 0;
 const host = '127.0.0.1';
-const port = Number(process.env.PERF_WEB_PORT ?? 571);
+const port = Number(process.env.PERF_WEB_PORT ?? 5050);
 
 function busyStatus() {
   return {

@@ -113,7 +113,7 @@ export function grpcFixture() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  fixture().listen(8080, '127.0.0.1');
-  grpcFixture().listen(50051, '127.0.0.1');
-  console.log('HTTP/WebSocket fixture on 127.0.0.1:8080 and gRPC fixture on 127.0.0.1:50051');
+  fixture().listen(9090, '127.0.0.1');
+  grpcFixture().listen(9091, '127.0.0.1');
+  console.log('HTTP/WebSocket fixture on 127.0.0.1:9090 and gRPC fixture on 127.0.0.1:9091');
 }
