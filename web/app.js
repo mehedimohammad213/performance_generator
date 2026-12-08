@@ -226,8 +226,7 @@ function updateForm() {
   }
 }
 
-// Start with empty fields, except the single default route (path "/" at 100%).
-// The grey placeholders show example values.
+// Reset to the form defaults, including the editable Headers example.
 function blank() {
   form.reset();
   requestFieldError('headers');
@@ -626,6 +625,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (controller) return;
   const settings = Object.fromEntries(new FormData(form));
+  if (settings.headers?.trim() === fields.headers.defaultValue) delete settings.headers;
   for (const key of ['users', 'duration', 'status', 'p95', 'errorRate', 'baseline', 'rampUp', 'hold', 'rampDown']) {
     if (settings[key] !== undefined && settings[key] !== '') settings[key] = Number(settings[key]);
   }

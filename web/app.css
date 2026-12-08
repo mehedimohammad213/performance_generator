@@ -152,8 +152,9 @@ details[open] .extended {
   border-radius: 12px;
   box-shadow: 0 12px 30px #231d5028;
 }
-.extended { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.extended { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .extended label { margin: 0 0 5px; }
+#headers { overflow-wrap: anywhere; }
 .field-error { margin: 5px 0 0; color: #8a2941; font-size: 13px; }
 textarea[aria-invalid="true"] { border-color: #8a2941; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
