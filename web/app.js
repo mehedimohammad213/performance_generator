@@ -9,6 +9,7 @@ const addRouteButton = byId('add-route');
 const maxRoutes = 20;
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const ramping = new Set(['stress', 'spike', 'breakpoint']);
+const defaultHttpStatuses = { GET: 200, POST: 201, PUT: 200, PATCH: 200, DELETE: 204, HEAD: 200, OPTIONS: 200 };
 const descriptions = {
   smoke: 'Run a short shared-iterations check with the users and duration you set.',
   load: 'Hold the selected number of users steady.',
@@ -258,7 +259,6 @@ function demo() {
   fields.url.value = location.origin;
   fields.users.value = 10;
   fields.duration.value = 15;
-  fields.status.value = 200;
   fields.p95.value = 500;
   fields.errorRate.value = 1;
   fields.baseline.value = 2;
@@ -828,7 +828,10 @@ addRouteButton.addEventListener('click', () => {
   updateForm();
 });
 fields.profile.addEventListener('change', updateForm);
-fields.method.addEventListener('change', updateForm);
+fields.method.addEventListener('change', () => {
+  fields.status.value = defaultHttpStatuses[fields.method.value];
+  updateForm();
+});
 for (const name of ['headers', 'body']) {
   fields[name].addEventListener('input', () => requestFieldError(name));
 }
