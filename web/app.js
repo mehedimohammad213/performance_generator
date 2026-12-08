@@ -5,6 +5,8 @@ const form = byId('test-form');
 const fields = form.elements;
 const chart = byId('chart');
 const routeList = byId('route-list');
+const addRouteButton = byId('add-route');
+const maxRoutes = 20;
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const ramping = new Set(['stress', 'spike', 'breakpoint']);
 const descriptions = {
@@ -73,21 +75,17 @@ function timelineSummary() {
 function collectRoutes() {
   return [...routeList.querySelectorAll('.route-row')].map((row) => ({
     path: row.querySelector('[data-field="path"]').value.trim(),
-    weight: row.querySelector('[data-field="weight"]').value.trim() === ''
-      ? NaN : Number(row.querySelector('[data-field="weight"]').value),
+    weight: row.querySelector('[data-field="weight"]').valueAsNumber,
   }));
 }
 
 function routeSummary() {
   const routes = collectRoutes();
   const users = fieldNumber('users');
-  const totalWeight = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
-  if (!routes.length) return 'Add at least one route.';
-  if (routeList.querySelector('[data-field="weight"]') &&
-      [...routeList.querySelectorAll('[data-field="weight"]')].every((input) => input.value === '')) {
-    return 'Enter a path and weight for each route. Weights must total 100%.';
+  const maxWeight = 101 - routes.length;
+  if (routes.some(({ weight }) => !Number.isInteger(weight) || weight < 1 || weight > maxWeight)) {
+    return `Enter a whole-number weight from 1% to ${maxWeight}%.`;
   }
-  if (totalWeight !== 100) return `Weights total ${totalWeight}%. Adjust them to 100%.`;
   if (!Number.isFinite(users) || users < 1) return '';
   const shares = allocate(users, routes.map((route) => route.weight));
   return routes.map((route, index) => `${route.path || '/'} → ${shares[index]} VU (${route.weight}%)`).join(' · ');
@@ -117,7 +115,16 @@ function allocate(total, weights) {
   return result;
 }
 
-function addRoute(path = '', weight = '') {
+function rebalanceRouteWeights(editedInput) {
+  const otherInputs = [...routeList.querySelectorAll('[data-field="weight"]')]
+    .filter((input) => input !== editedInput);
+  const editedWeight = editedInput ? editedInput.valueAsNumber : 0;
+  const weights = otherInputs.map((input) => Math.max(1, input.valueAsNumber || 1));
+  const shares = allocate(100 - editedWeight, weights);
+  otherInputs.forEach((input, index) => { input.value = shares[index]; });
+}
+
+function addRoute(path, weight) {
   const id = ++routeSeq;
   const row = document.createElement('div');
   row.className = 'route-row';
@@ -132,20 +139,25 @@ function addRoute(path = '', weight = '') {
   pathInput.value = path;
   pathInput.placeholder = routePlaceholders[routeList.children.length % routePlaceholders.length];
   weightInput.value = weight;
-  weightInput.placeholder = routeList.children.length === 0 ? '60' : '20';
   row.querySelector('[data-remove]').addEventListener('click', () => {
     if (routeList.children.length <= 1) return;
     row.remove();
+    rebalanceRouteWeights();
     updateForm();
   });
-  for (const input of row.querySelectorAll('input')) input.addEventListener('input', updateForm);
+  pathInput.addEventListener('input', updateForm);
+  weightInput.addEventListener('input', () => {
+    if (weightInput.validity.valid) rebalanceRouteWeights(weightInput);
+    updateForm();
+  });
   routeList.append(row);
-  updateForm();
+  return weightInput;
 }
 
 function resetRoutes(entries) {
   routeList.replaceChildren();
   for (const entry of entries) addRoute(entry.path, entry.weight);
+  updateForm();
 }
 
 function setControlsDisabled(disabled) {
@@ -155,7 +167,6 @@ function setControlsDisabled(disabled) {
     element.disabled = disabled;
   }
   byId('example').disabled = disabled;
-  byId('add-route').disabled = disabled;
   for (const button of routeList.querySelectorAll('[data-remove]')) button.disabled = disabled;
 }
 
@@ -221,8 +232,14 @@ function updateForm() {
   setHelp('profile-description', descriptions[profile]);
   setHelp('timeline-summary', timed ? timelineSummary() : '');
   setHelp('route-summary', routeSummary());
+  const routeCount = routeList.children.length;
+  addRouteButton.disabled = routeCount >= maxRoutes;
+  for (const input of routeList.querySelectorAll('[data-field="weight"]')) {
+    input.max = 101 - routeCount;
+    input.readOnly = routeCount === 1;
+  }
   for (const button of routeList.querySelectorAll('[data-remove]')) {
-    button.disabled = routeList.children.length <= 1;
+    button.disabled = routeCount === 1;
   }
 }
 
@@ -804,12 +821,11 @@ byId('example').addEventListener('click', () => { if (!running) demo(); });
 const testTypes = byId('test-types');
 byId('open-test-types').addEventListener('click', () => testTypes.showModal());
 byId('close-test-types').addEventListener('click', () => testTypes.close());
-byId('add-route').addEventListener('click', () => {
-  if (running) return;
-  const routes = collectRoutes();
-  const used = routes.reduce((sum, route) => sum + (Number.isFinite(route.weight) ? route.weight : 0), 0);
-  const remaining = 100 - used;
-  addRoute('', used > 0 && remaining >= 1 ? remaining : '');
+addRouteButton.addEventListener('click', () => {
+  if (running || routeList.children.length >= maxRoutes) return;
+  const weightInput = addRoute('', Math.round(100 / (routeList.children.length + 1)));
+  rebalanceRouteWeights(weightInput);
+  updateForm();
 });
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', updateForm);
