@@ -7,6 +7,7 @@ const requestDetails = byId('request-details');
 const chart = byId('chart');
 const routeList = byId('route-list');
 const addRouteButton = byId('add-route');
+const demoButton = byId('example');
 const maxRoutes = 20;
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const ramping = new Set(['stress', 'spike', 'breakpoint']);
@@ -26,6 +27,7 @@ let history = [];
 let routeSeq = 0;
 let running = false;
 let collectionLoad;
+let beforeDemo;
 let busyTicker;
 let busyStartedAt = 0;
 
@@ -157,7 +159,7 @@ function addRoute(path, weight) {
   return weightInput;
 }
 
-function resetRoutes(entries) {
+function resetRoutes(entries = [{ path: '/', weight: 100 }]) {
   routeList.replaceChildren();
   for (const entry of entries) addRoute(entry.path, entry.weight);
   updateForm();
@@ -169,6 +171,7 @@ export function canSetCollectionTarget({ baseUrl, method }) {
 
 export function setCollectionTarget(request) {
   if (running || !canSetCollectionTarget(request)) return false;
+  restoreBeforeDemo();
   collectionLoad = undefined;
   const { baseUrl, method, route } = request;
   fields.url.value = baseUrl;
@@ -184,6 +187,7 @@ export function setCollectionTarget(request) {
 
 export function setCollectionLoad(selection) {
   if (running) return false;
+  restoreBeforeDemo();
   collectionLoad = selection;
   updateForm();
   return true;
@@ -195,7 +199,7 @@ function setControlsDisabled(disabled) {
     if (skip.has(element.id) || element.getAttribute('data-keep') === 'cancel') continue;
     element.disabled = disabled;
   }
-  byId('example').disabled = disabled;
+  demoButton.disabled = disabled;
   for (const button of routeList.querySelectorAll('[data-remove]')) button.disabled = disabled;
 }
 
@@ -292,10 +296,32 @@ function blank() {
   form.reset();
   requestFieldError('headers');
   requestFieldError('body');
-  resetRoutes([{ path: '/', weight: 100 }]);
+  resetRoutes();
 }
 
-function demo() {
+function restoreBeforeDemo() {
+  if (!beforeDemo) return;
+  const { values, collection } = beforeDemo;
+  beforeDemo = undefined;
+  demoButton.textContent = 'Use demo';
+  collectionLoad = collection;
+  for (const [field, value] of values) field.value = value;
+  requestFieldError('headers');
+  requestFieldError('body');
+  resetRoutes();
+}
+
+function toggleDemo() {
+  if (running) return;
+  if (beforeDemo) {
+    restoreBeforeDemo();
+    return;
+  }
+  beforeDemo = {
+    values: [...form.querySelectorAll('input[name], select[name], textarea[name]')].map((field) => [field, field.value]),
+    collection: collectionLoad,
+  };
+  demoButton.textContent = 'Remove demo';
   collectionLoad = undefined;
   form.reset();
   requestFieldError('headers');
@@ -873,7 +899,7 @@ byId('cancel').addEventListener('click', () => {
   byId('run-label').textContent = 'Canceling…';
   controller.abort();
 });
-byId('example').addEventListener('click', () => { if (!running) demo(); });
+demoButton.addEventListener('click', toggleDemo);
 byId('clear-k6-collection').addEventListener('click', () => setCollectionLoad(undefined));
 const testTypes = byId('test-types');
 byId('open-test-types').addEventListener('click', () => testTypes.showModal());
