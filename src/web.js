@@ -17,6 +17,7 @@ const assets = new Map([
   ['/collections.js', ['collections.js', 'text/javascript; charset=utf-8']],
 ]);
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+const maxVirtualUsers = 1_000_000;
 
 class InputError extends Error {
   constructor(message, field) {
@@ -80,10 +81,11 @@ function explicitStages(profile, baseline, peak, rampUp, hold, rampDown) {
   if (profile === 'breakpoint') {
     const step = Math.max(1, Math.floor(rampUp / 3));
     const lastClimb = Math.max(1, rampUp - 2 * step);
+    const nextTarget = Math.min(baseline + 1, peak);
     return [
       { duration: step + 's', target: Math.max(1, baseline) },
-      { duration: step + 's', target: Math.max(baseline + 1, Math.ceil(peak / 2)) },
-      { duration: lastClimb + 's', target: Math.max(baseline + 1, Math.ceil(peak * 0.75)) },
+      { duration: step + 's', target: Math.max(nextTarget, Math.ceil(peak / 2)) },
+      { duration: lastClimb + 's', target: Math.max(nextTarget, Math.ceil(peak * 0.75)) },
       { duration: hold + 's', target: peak },
       { duration: rampDown + 's', target: 0 },
     ];
@@ -182,7 +184,7 @@ function buildCase(input, useCollection) {
   const errorRate = number(input.errorRate, 'Maximum failure rate', 0, 100, false);
   const smoke = profile === 'smoke';
   const ramping = profiles[profile].executor === 'ramping-vus';
-  const peak = number(input.users, 'Virtual users', 1, 100);
+  const peak = number(input.users, 'Virtual users', 1, maxVirtualUsers);
   let duration;
   let stageList;
   let baseline = 0;

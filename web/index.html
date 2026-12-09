@@ -82,7 +82,7 @@
                 </select>
                 <p class="help" id="profile-description"></p>
                 <div class="fields">
-                  <div><label for="users" id="users-label">Virtual users</label><input id="users" name="users" type="number" placeholder="10" min="1" max="100" required></div>
+                  <div><label for="users" id="users-label">Virtual users</label><input id="users" name="users" type="number" placeholder="10" min="1" max="1000000" required></div>
                   <div id="duration-field"><label for="duration">Duration <span class="muted">seconds</span></label><input id="duration" name="duration" type="number" placeholder="15" min="5" max="14400" required></div>
                 </div>
                 <div class="timeline" id="timeline" hidden>
@@ -91,7 +91,7 @@
                     <div><label for="rampUp">Ramp up <span class="muted">seconds</span></label><input id="rampUp" name="rampUp" type="number" placeholder="4" min="1" max="3600"></div>
                     <div><label for="hold">Hold <span class="muted">seconds</span></label><input id="hold" name="hold" type="number" placeholder="7" min="1" max="14400"></div>
                     <div><label for="rampDown">Ramp down <span class="muted">seconds</span></label><input id="rampDown" name="rampDown" type="number" placeholder="4" min="1" max="3600"></div>
-                    <div><label for="baseline">Baseline VUs</label><input id="baseline" name="baseline" type="number" placeholder="2" min="0" max="100"></div>
+                    <div><label for="baseline">Baseline VUs</label><input id="baseline" name="baseline" type="number" placeholder="2" min="0" max="1000000"></div>
                   </div>
                   <p class="help" id="timeline-summary"></p>
                 </div>
