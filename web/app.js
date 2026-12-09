@@ -96,7 +96,7 @@ function routeSummary() {
   return routes.map((route, index) => `${route.path || '/'} → ${shares[index]} VU (${route.weight}%)`).join(' · ');
 }
 
-function allocate(total, weights) {
+export function allocate(total, weights) {
   const sum = weights.reduce((a, b) => a + b, 0);
   const raw = weights.map((weight) => total * weight / sum);
   const floors = raw.map(Math.floor);

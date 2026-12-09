@@ -1,4 +1,4 @@
-import { canSetCollectionTarget, formatMethodMix, setCollectionLoad, setCollectionTarget } from './app.js';
+import { allocate, canSetCollectionTarget, formatMethodMix, setCollectionLoad, setCollectionTarget } from './app.js';
 
 const byId = (id) => document.getElementById(id);
 const file = byId('collection-file');
@@ -59,9 +59,17 @@ function k6Selection() {
 
 function readMethodWeights() {
   const inputs = [...weightFields.querySelectorAll('input')];
-  if (inputs.length && inputs.every((input) => input.validity.valid)) {
+  if (inputs.every((input) => input.validity.valid) &&
+      inputs.reduce((total, input) => total + input.valueAsNumber, 0) === 100) {
     return Object.fromEntries(inputs.map((input) => [input.name, input.valueAsNumber]));
   }
+}
+
+function applyMethodPercentages(inputs, percentages) {
+  inputs.forEach((input, index) => {
+    input.value = percentages[index];
+    weightValues.set(input.name, percentages[index]);
+  });
 }
 
 function updateK6Selection() {
@@ -69,26 +77,36 @@ function updateK6Selection() {
   weightSettings.hidden = !weighted.checked;
   if (weighted.checked) {
     const methods = [...new Set(selection.map(({ method }) => method))];
+    const max = 101 - methods.length;
     const currentMethods = [...weightFields.querySelectorAll('input')].map((input) => input.name);
     if (methods.length !== currentMethods.length || methods.some((method, index) => method !== currentMethods[index])) {
-      weightFields.replaceChildren(...methods.map((method) => {
-        const label = element('label', method);
+      const inputs = [];
+      weightFields.replaceChildren(...(max >= 1 ? methods : []).map((method) => {
+        const label = element('label', method + ' %');
         const input = element('input');
         input.type = 'number';
         input.name = method;
         input.min = 1;
-        input.max = 100;
+        input.max = max;
         input.required = true;
-        input.value = weightValues.get(method) ?? '1';
-        input.setAttribute('aria-label', method + ' traffic weight');
+        input.readOnly = methods.length === 1;
+        input.setAttribute('aria-label', method + ' traffic percentage');
         input.setAttribute('aria-describedby', 'collection-weight-help');
         label.append(input);
+        inputs.push(input);
         return label;
       }));
+      if (inputs.length) {
+        const known = methods.map((method) => weightValues.get(method)).filter(Number.isFinite);
+        const average = known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : 1;
+        applyMethodPercentages(inputs, allocate(100, methods.map((method) => weightValues.get(method) ?? average)));
+      }
     }
     const weights = readMethodWeights();
     weightSummary.textContent = weights ? 'Target mix · ' + formatMethodMix(weights)
-      : methods.length ? 'Enter a whole number from 1 to 100 for each method.' : 'Select requests to set traffic weights.';
+      : max < 1 ? 'Select at most 100 methods to split traffic.'
+      : methods.length ? 'Enter a whole number from 1 to ' + max + '.'
+      : 'Select requests to split traffic.';
     k6Button.disabled = running || !weights;
   } else {
     k6Button.disabled = running || !selection.length;
@@ -267,7 +285,13 @@ environmentFile.addEventListener('change', () => loadPreview(false));
 options.addEventListener('change', renderRequests);
 weighted.addEventListener('change', updateK6Selection);
 weightFields.addEventListener('input', (event) => {
-  weightValues.set(event.target.name, event.target.value);
+  const edited = event.target;
+  if (!edited.readOnly && edited.validity.valid) {
+    const others = [...weightFields.querySelectorAll('input')].filter((input) => input !== edited);
+    weightValues.set(edited.name, edited.valueAsNumber);
+    applyMethodPercentages(others, allocate(100 - edited.valueAsNumber,
+      others.map((input) => weightValues.get(input.name))));
+  }
   updateK6Selection();
 });
 selectMatching.addEventListener('change', () => {

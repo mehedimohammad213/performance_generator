@@ -222,10 +222,10 @@
             <div id="method-options" class="method-options"></div>
             <label class="collection-weight-toggle">
               <input id="collection-weighted" type="checkbox" aria-controls="collection-weight-settings">
-              Set k6 traffic weights
+              Set k6 traffic percentages
             </label>
             <div id="collection-weight-settings" hidden>
-              <p class="help" id="collection-weight-help">Set relative weights from 1 to 100. k6 sends one request per iteration and rotates through the selected requests for each method. Use this for independent requests.</p>
+              <p class="help" id="collection-weight-help">Edit any percentage. The other methods adjust to keep the total at 100%. Each selected method gets at least 1%.</p>
               <div id="collection-weights" class="collection-weights"></div>
               <p class="help" id="collection-weight-summary" aria-live="polite"></p>
             </div>

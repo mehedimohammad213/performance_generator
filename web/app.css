@@ -706,7 +706,7 @@ body.prompt-open { overflow: hidden; }
 .method-options label:has(input:checked) { border-color: var(--accent); background: #f4f1ff; }
 .collection-weight-toggle { display: flex; align-items: center; gap: 7px; margin: 12px 0 5px; }
 .collection-weights { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.collection-weights label { min-width: 72px; max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+.collection-weights label { display: grid; min-width: 72px; max-width: 100%; margin: 0; overflow-wrap: anywhere; }
 .collection-weights input { width: 78px; margin-top: 4px; }
 .collection-body input[type="checkbox"] {
   width: 16px;
