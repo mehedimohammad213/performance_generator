@@ -34,13 +34,13 @@
                 <legend>Request</legend>
                 <label for="url">Base URL</label>
                 <div class="endpoint">
-                  <select id="method" name="method" aria-label="HTTP method">
+                  <select id="method" name="method" aria-label="Default HTTP method" title="Default HTTP method">
                     <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
                   </select>
                   <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
                 </div>
                 <details id="request-details">
-                  <summary>Request headers and body</summary>
+                  <summary>Default request headers and body</summary>
                   <div class="extended">
                     <div>
                       <label for="headers">Headers <span class="muted">Optional JSON</span></label>
@@ -61,7 +61,7 @@
                     <p class="timeline-title">Routes</p>
                     <button class="text-button" id="add-route" type="button"><span class="plus" aria-hidden="true"></span>Add route</button>
                   </div>
-                  <div class="route-columns" aria-hidden="true"><span>Path</span><span>Weight %</span><span></span></div>
+                  <div class="route-columns" aria-hidden="true"><span>Method</span><span>Path</span><span>Weight %</span><span></span></div>
                   <div class="route-list" id="route-list"></div>
                   <p class="help" id="route-summary"></p>
                 </div>

@@ -16,7 +16,7 @@ const assets = new Map([
   ['/report-pdf.js', ['report-pdf.js', 'text/javascript; charset=utf-8']],
   ['/collections.js', ['collections.js', 'text/javascript; charset=utf-8']],
 ]);
-const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+const defaultHttpStatuses = { GET: 200, POST: 201, PUT: 200, PATCH: 200, DELETE: 204, HEAD: 200, OPTIONS: 200 };
 const maxVirtualUsers = 1_000_000;
 
 class InputError extends Error {
@@ -170,7 +170,7 @@ function parseRoutes(input, base) {
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
       throw new InputError('Route ' + (index + 1) + ' must be HTTP or HTTPS without embedded credentials.');
     }
-    return { path, weight, url: url.href };
+    return { ...route, path, weight, url: url.href };
   });
   if (total !== 100) throw new InputError('Route weights must add up to 100%.');
   return routes;
@@ -257,7 +257,7 @@ function buildCase(input, useCollection) {
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
     throw new InputError('Use an HTTP or HTTPS URL and put credentials in request headers.');
   }
-  if (!methods.includes(method)) throw new InputError('Choose an HTTP method.');
+  if (!Object.hasOwn(defaultHttpStatuses, method)) throw new InputError('Choose an HTTP method.');
   const status = number(input.status, 'Expected status', 100, 599);
   const routes = parseRoutes(input, base);
   if (peak < routes.length) {
@@ -269,36 +269,46 @@ function buildCase(input, useCollection) {
   if (acceptsBody && input.body != null && typeof input.body !== 'string') {
     throw new InputError('Enter the request Body as text, such as {"example": true} for a JSON API.', 'body');
   }
-  const vars = { requestHeaders: headers, requestBody: input.body };
+  const vars = { routes: {} };
   const usedNames = new Set();
   const scenarios = {};
-  for (const [index, route] of routes.entries()) {
+  const configuredRoutes = routes.map((route, index) => {
+    const label = 'Route ' + (index + 1);
+    const routeMethod = route.method ?? method;
+    if (!Object.hasOwn(defaultHttpStatuses, routeMethod)) throw new InputError(label + ' must use a supported HTTP method.');
+    const routeStatus = number(route.status ?? (route.method == null ? status : defaultHttpStatuses[routeMethod]),
+      label + ' expected status', 100, 599);
+    let routeHeaders;
+    try { routeHeaders = route.headers === undefined ? headers : parseHeaders(route.headers); }
+    catch (error) { throw new InputError(label + ' (' + routeMethod + ' ' + route.path + '). ' + error.message); }
+    const routeAcceptsBody = !['GET', 'HEAD'].includes(routeMethod);
+    const body = routeAcceptsBody ? route.body ?? (route.method == null ? input.body : undefined) : undefined;
+    if (body != null && typeof body !== 'string') throw new InputError(label + ' body must be text.');
     const name = scenarioName(route.path, index, usedNames);
     const vus = shares[index];
-    const urlKey = 'url_' + name;
-    vars[urlKey] = route.url;
+    const ref = '{{vars.routes.' + name + '.';
+    vars.routes[name] = { url: route.url, headers: routeHeaders, body };
     const request = {
-      name: 'request', kind: 'http', method, url: '{{vars.' + urlKey + '}}', statuses: [status],
+      name: 'request', kind: 'http', method: routeMethod, url: ref + 'url}}', statuses: [routeStatus],
       params,
     };
-    if (Object.keys(headers).length) request.headers = '{{vars.requestHeaders}}';
-    if (acceptsBody && input.body) {
-      request.body = '{{vars.requestBody}}';
-    }
+    if (Object.keys(routeHeaders).length) request.headers = ref + 'headers}}';
+    if (body) request.body = ref + 'body}}';
     scenarios[name] = {
       profile,
       workload: workload(vus),
       tags: { route: name, weight: String(route.weight) },
       steps: smoke ? [request] : [request, pace],
     };
-  }
+    return { path: route.path, weight: route.weight, url: route.url, method: routeMethod, status: routeStatus, vus, scenario: name };
+  });
   const config = {
     name: 'web-http',
     vars,
     thresholds,
     scenarios,
   };
-  return { config, url: base.href, duration, routes, shares };
+  return { config, url: base.href, duration, routes: configuredRoutes };
 }
 
 function reply(res, status, value) {
@@ -365,7 +375,7 @@ async function readVirtualUsers(stream) {
 
 async function readMetrics(stream, duration) {
   const groups = new Map();
-  const clientErrors = new Set();
+  const clientErrors = new Map();
   const width = Math.max(1, Math.ceil(duration / 48));
   let first;
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
@@ -373,7 +383,11 @@ async function readMetrics(stream, duration) {
     if (!line.startsWith('{"metric":"http_req_duration","type":"Point"')) continue;
     const record = JSON.parse(line);
     const status = Number(record.data.tags?.status);
-    if (status >= 400 && status < 500) clientErrors.add(status);
+    if (status >= 400 && status < 500) {
+      const scenario = record.data.tags?.scenario;
+      if (!clientErrors.has(scenario)) clientErrors.set(scenario, new Set());
+      clientErrors.get(scenario).add(status);
+    }
     const time = Date.parse(record.data.time);
     first ??= time;
     const bucket = Math.max(0, Math.floor((time - first) / 1000 / width));
@@ -384,12 +398,12 @@ async function readMetrics(stream, duration) {
   }
   const samples = [...groups.entries()].sort(([a], [b]) => a - b)
     .map(([time, item]) => ({ time: time * width, average: item.total / item.count, count: item.count }));
-  return { samples, clientErrors: [...clientErrors].sort((a, b) => a - b) };
+  return { samples, clientErrors };
 }
 
-function requestIssues(clientErrors, settings, headers) {
+function requestIssues(clientErrors, settings, { headers, body }) {
   const acceptsBody = !['GET', 'HEAD'].includes(settings.method);
-  const missingBody = acceptsBody && !settings.body?.trim();
+  const missingBody = acceptsBody && !body?.trim();
   const missingHeaders = Object.keys(headers).length === 0;
   const issues = [];
   for (const status of clientErrors) {
@@ -423,7 +437,7 @@ function requestIssues(clientErrors, settings, headers) {
 }
 
 async function run(input, signal, useCollection) {
-  const { config, url, duration, routes, shares, requests } = buildCase(input, useCollection);
+  const { config, url, duration, routes, requests } = buildCase(input, useCollection);
   const directory = await mkdtemp(join(tmpdir(), 'k6-web-'));
   try {
     const source = join(directory, 'case.json');
@@ -445,12 +459,13 @@ async function run(input, signal, useCollection) {
     if (requests) {
       return { ...summary, method: [...new Set(requests.map(({ method }) => method))].join(', '), requests };
     }
-    return {
-      ...summary, method: input.method,
-      requestIssues: requestIssues(clientErrors, input, config.vars.requestHeaders),
-      routes: routes.map((route, index) => ({ path: route.path, weight: route.weight, url: route.url, vus: shares[index],
-        scenario: Object.keys(config.scenarios)[index] })),
-    };
+    const issues = routes.flatMap((route) => {
+      const statuses = [...(clientErrors.get(route.scenario) ?? [])].sort((a, b) => a - b);
+      const prefix = routes.length > 1 ? route.method + ' ' + route.path + '. ' : '';
+      return requestIssues(statuses, route, config.vars.routes[route.scenario]).map((issue) => prefix + issue);
+    });
+    const method = [...new Set(routes.map((route) => route.method))].join(', ');
+    return { ...summary, method, requestIssues: issues, routes };
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 4, retryDelay: 75 });
   }

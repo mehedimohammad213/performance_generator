@@ -445,7 +445,8 @@ export function buildReportPdf(result, settings, now = new Date()) {
         { title: 'Weight', width: 80, align: 'right' },
         { title: 'Peak VUs', width: 90, align: 'right' },
       ],
-      result.routes.map((route) => [route.path, formatNumber(route.weight, '%'), formatNumber(route.vus)]),
+      result.routes.map((route) => [route.method ? route.method + ' ' + route.path : route.path,
+        formatNumber(route.weight, '%'), formatNumber(route.vus)]),
     );
   }
   if (result.requests?.length) {

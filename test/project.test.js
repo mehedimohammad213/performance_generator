@@ -199,6 +199,67 @@ test('dashboard identifies unexpected HTTP responses and reports results for 50 
   assert.ok(outcomes.some(({ status, passed }) => status === 503 && !passed));
 });
 
+test('dashboard runs mixed manual methods with per-route settings', { skip: !k6Available, timeout: 20000 }, async (t) => {
+  const calls = [];
+  const target = await listen(t, createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    calls.push([req.method, req.url, req.headers['x-request'], body]);
+    const statuses = { GET: 200, POST: 201, PATCH: 202, DELETE: 204 };
+    const status = req.headers['x-request'] === 'denied' ? 401 : statuses[req.method];
+    res.writeHead(status ?? 405).end();
+  }));
+  const dashboard = spawn(process.execPath, ['src/web.js'], {
+    env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+  });
+  t.after(() => dashboard.kill());
+  const lines = createInterface({ input: dashboard.stdout });
+  const [startup] = await once(lines, 'line', { signal: t.signal });
+  const endpoint = new URL('/api/run', startup.match(/http:\/\/\S+$/)[0]);
+  const settings = {
+    url: 'http://127.0.0.1:' + target, method: 'GET', status: 200, headers: { 'X-Request': 'shared' },
+    profile: 'smoke', users: 4, duration: 5, p95: 500, errorRate: 0,
+    routes: [
+      { path: '/items', weight: 25 },
+      { path: '/items', weight: 25, method: 'POST', headers: '{"X-Request":"create"}', body: '{"name":"example"}' },
+      { path: '/items/1', weight: 25, method: 'PATCH', status: 202, body: '{"name":"updated"}' },
+      { path: '/items/1', weight: 25, method: 'DELETE', headers: {} },
+    ],
+  };
+  async function submit() {
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings), signal: t.signal,
+    });
+    return { status: response.status, data: await response.json() };
+  }
+
+  const valid = await submit();
+  assert.equal(valid.status, 200, valid.data.message);
+  assert.equal(valid.data.status, 'passed');
+  assert.deepEqual(valid.data.routes.map(({ method, status, vus }) => [method, status, vus]), [
+    ['GET', 200, 1], ['POST', 201, 1], ['PATCH', 202, 1], ['DELETE', 204, 1],
+  ]);
+  assert.deepEqual(calls.sort(), [
+    ['DELETE', '/items/1', undefined, ''],
+    ['GET', '/items', 'shared', ''],
+    ['PATCH', '/items/1', 'shared', '{"name":"updated"}'],
+    ['POST', '/items', 'create', '{"name":"example"}'],
+  ]);
+
+  settings.routes[1].headers = '{bad';
+  const invalid = await submit();
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.data.message, /Route 2 \(POST \/items\).*Headers as a JSON object/);
+
+  settings.routes[1].headers = '{"X-Request":"denied"}';
+  const rejected = await submit();
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.data.status, 'failed');
+  assert.equal(rejected.data.requestIssues.length, 1);
+  assert.match(rejected.data.requestIssues[0], /^POST \/items\. HTTP 401/);
+});
+
 test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6Available, timeout: 20000 }, async (t) => {
   const calls = [];
   const server = fixture();

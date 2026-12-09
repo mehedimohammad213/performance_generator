@@ -78,10 +78,16 @@ function timelineSummary() {
 }
 
 function collectRoutes() {
-  return [...routeList.querySelectorAll('.route-row')].map((row) => ({
-    path: row.querySelector('[data-field="path"]').value.trim(),
-    weight: row.querySelector('[data-field="weight"]').valueAsNumber,
-  }));
+  return [...routeList.querySelectorAll('.route-row')].map((row) => {
+    const { method, path, weight, status, headers, body } = Object.fromEntries(
+      [...row.querySelectorAll('[data-field]')].map((field) => [field.dataset.field, field.value]),
+    );
+    return {
+      path: path.trim(), weight: weight ? Number(weight) : NaN,
+      ...(method && { method }), ...(status && { status: Number(status) }),
+      ...(headers.trim() && { headers }), ...(body && { body }),
+    };
+  });
 }
 
 function routeSummary() {
@@ -93,7 +99,8 @@ function routeSummary() {
   }
   if (!Number.isFinite(users) || users < 1) return '';
   const shares = allocate(users, routes.map((route) => route.weight));
-  return routes.map((route, index) => `${route.path || '/'} → ${shares[index]} VU (${route.weight}%)`).join(' · ');
+  return routes.map((route, index) =>
+    `${route.method ?? fields.method.value} ${route.path || '/'} → ${shares[index]} VU (${route.weight}%)`).join(' · ');
 }
 
 export function allocate(total, weights) {
@@ -129,21 +136,86 @@ function rebalanceRouteWeights(editedInput) {
   otherInputs.forEach((input, index) => { input.value = shares[index]; });
 }
 
-function addRoute(path, weight) {
+function addRoute({ path, weight, method = '', status = '', headers = '', body = '' }) {
   const id = ++routeSeq;
   const row = document.createElement('div');
   row.className = 'route-row';
   row.dataset.id = String(id);
   row.innerHTML = `
+    <select data-field="method" aria-label="Route HTTP method">
+      <option value="">Default</option>
+      ${Object.keys(defaultHttpStatuses).map((name) => `<option>${name}</option>`).join('')}
+    </select>
     <input id="route-path-${id}" data-field="path" type="text" aria-label="Path" required>
     <input id="route-weight-${id}" data-field="weight" type="number" min="1" max="100" aria-label="Weight percent" required>
     <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
+    <button class="route-details" type="button" popovertarget="route-settings-${id}">Request settings</button>
+    <div class="route-settings" id="route-settings-${id}" popover="auto" role="dialog" aria-label="Route request settings">
+      <div class="extended">
+        <div>
+          <label for="route-headers-${id}">Headers <span class="muted">Optional JSON</span></label>
+          <textarea id="route-headers-${id}" data-field="headers" rows="4" placeholder="Uses default headers" spellcheck="false"></textarea>
+        </div>
+        <div>
+          <label for="route-body-${id}">Body <span class="muted" data-body-hint>Optional</span></label>
+          <textarea id="route-body-${id}" data-field="body" rows="4" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="route-settings-footer">
+        <label for="route-status-${id}">Expected HTTP status</label>
+        <input id="route-status-${id}" data-field="status" type="number" min="100" max="599">
+        <button class="text-button" type="button" data-done>Done</button>
+      </div>
+    </div>
   `;
   const pathInput = row.querySelector('[data-field="path"]');
   const weightInput = row.querySelector('[data-field="weight"]');
   pathInput.value = path;
   pathInput.placeholder = routePlaceholders[routeList.children.length % routePlaceholders.length];
   weightInput.value = weight;
+  const methodInput = row.querySelector('[data-field="method"]');
+  methodInput.value = method;
+  const statusInput = row.querySelector('[data-field="status"]');
+  statusInput.value = status;
+  row.querySelector('[data-field="headers"]').value = headers;
+  row.querySelector('[data-field="body"]').value = body;
+  methodInput.addEventListener('change', updateForm);
+  const settings = row.querySelector('.route-settings');
+  const trigger = row.querySelector('.route-details');
+  settings.addEventListener('beforetoggle', ({ newState }) => {
+    if (newState !== 'open') return;
+    const viewport = document.documentElement;
+    const margin = 12;
+    const gap = 6;
+    let bounds = trigger.getBoundingClientRect();
+    if (viewport.clientHeight - bounds.bottom - gap - margin < 270) {
+      trigger.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      bounds = trigger.getBoundingClientRect();
+    }
+    settings.dataset.openScrollTop = String(routeList.scrollTop);
+    const width = Math.min(Math.max(row.clientWidth, requestDetails.clientWidth, 360), viewport.clientWidth - margin * 2);
+    const top = bounds.bottom + gap;
+    settings.style.width = width + 'px';
+    settings.style.left = Math.max(margin, Math.min(bounds.left, viewport.clientWidth - width - margin)) + 'px';
+    settings.style.top = top + 'px';
+    settings.style.maxHeight = Math.max(0, viewport.clientHeight - top - margin) + 'px';
+    settings.setAttribute('aria-label', `Request settings for ${methodInput.value || fields.method.value} ${pathInput.value.trim() || '/'}`);
+  });
+  function closeSettings() {
+    if (statusInput.reportValidity()) {
+      settings.hidePopover();
+      trigger.focus();
+    }
+  }
+  row.querySelector('[data-done]').addEventListener('click', closeSettings);
+  statusInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    closeSettings();
+  });
+  statusInput.addEventListener('invalid', () => {
+    if (!routeList.querySelector(':popover-open')) settings.showPopover();
+  });
   row.querySelector('[data-remove]').addEventListener('click', () => {
     if (routeList.children.length <= 1) return;
     row.remove();
@@ -161,7 +233,7 @@ function addRoute(path, weight) {
 
 function resetRoutes(entries = [{ path: '/', weight: 100 }]) {
   routeList.replaceChildren();
-  for (const entry of entries) addRoute(entry.path, entry.weight);
+  for (const entry of entries) addRoute(entry);
   updateForm();
 }
 
@@ -260,7 +332,18 @@ function updateForm() {
   byId('status-field').hidden = collectionMode;
   byId('error-rate-label').textContent = collectionMode ? 'Max failed iterations' : 'Max failures';
   fields.status.disabled = collectionMode;
-  for (const input of routeList.querySelectorAll('input')) input.disabled = collectionMode;
+  for (const row of routeList.children) {
+    const method = row.querySelector('[data-field="method"]').value;
+    const effectiveMethod = method || fields.method.value;
+    const status = row.querySelector('[data-field="status"]');
+    const body = row.querySelector('[data-field="body"]');
+    for (const field of row.querySelectorAll('[data-field]')) field.disabled = collectionMode;
+    status.placeholder = method ? defaultHttpStatuses[method] : fields.status.value;
+    const acceptsBody = !['GET', 'HEAD'].includes(effectiveMethod);
+    body.disabled = collectionMode || !acceptsBody;
+    row.querySelector('[data-body-hint]').textContent = acceptsBody ? 'Optional' : 'Unavailable for ' + effectiveMethod;
+    body.placeholder = acceptsBody && !method ? 'Uses default body' : fields.body.placeholder;
+  }
   if (collectionMode) {
     const { collection, requestIds, methodWeights } = collectionLoad;
     byId('k6-collection-selection').textContent = (collection.info.name || 'Postman collection') +
@@ -311,14 +394,14 @@ function blank() {
 
 function restoreBeforeDemo() {
   if (!beforeDemo) return;
-  const { values, collection } = beforeDemo;
+  const { values, collection, routes } = beforeDemo;
   beforeDemo = undefined;
   demoButton.textContent = 'Use demo';
   collectionLoad = collection;
   for (const [field, value] of values) field.value = value;
   requestFieldError('headers');
   requestFieldError('body');
-  resetRoutes();
+  resetRoutes(routes);
 }
 
 function toggleDemo() {
@@ -330,6 +413,7 @@ function toggleDemo() {
   beforeDemo = {
     values: [...form.querySelectorAll('input[name], select[name], textarea[name]')].map((field) => [field, field.value]),
     collection: collectionLoad,
+    routes: collectRoutes(),
   };
   demoButton.textContent = 'Remove demo';
   collectionLoad = undefined;
@@ -491,7 +575,7 @@ function section(title, nodes) {
 
 function virtualUserResults(users, { requests, routes }) {
   const requestLabels = new Map((requests ?? []).map(({ step, method, name }) => [step, method + ' ' + name]));
-  const routeLabels = new Map((routes ?? []).map(({ scenario, path }) => [scenario, path]));
+  const routeLabels = new Map((routes ?? []).map(({ scenario, method, path }) => [scenario, method ? method + ' ' + path : path]));
   const list = document.createElement('div');
   list.className = 'vu-results';
   const ordered = [...users].sort((a, b) => Number(b.fails > 0) - Number(a.fails > 0) || a.vu - b.vu);
@@ -797,7 +881,8 @@ form.addEventListener('submit', async (event) => {
       errorMessage('Enter an HTTP or HTTPS endpoint.');
       return;
     }
-    detail = settings.method + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
+    const methods = [...new Set(settings.routes.map((route) => route.method ?? settings.method))];
+    detail = methods.join(', ') + ' ' + target.origin + ' · ' + settings.routes.length + ' routes';
   }
   clearResults();
   emptyPlot('Run in progress', 'Latency samples will appear when the run finishes.');
@@ -956,15 +1041,20 @@ byId('open-test-types').addEventListener('click', () => testTypes.showModal());
 byId('close-test-types').addEventListener('click', () => testTypes.close());
 addRouteButton.addEventListener('click', () => {
   if (running || routeList.children.length >= maxRoutes) return;
-  const weightInput = addRoute('', Math.round(100 / (routeList.children.length + 1)));
+  const weightInput = addRoute({ path: '', weight: Math.round(100 / (routeList.children.length + 1)) });
   rebalanceRouteWeights(weightInput);
   updateForm();
+});
+routeList.addEventListener('scroll', () => {
+  const settings = routeList.querySelector(':popover-open');
+  if (settings && Number(settings.dataset.openScrollTop) !== routeList.scrollTop) settings.hidePopover();
 });
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', () => {
   fields.status.value = defaultHttpStatuses[fields.method.value];
   updateForm();
 });
+fields.status.addEventListener('input', updateForm);
 for (const name of ['headers', 'body']) {
   fields[name].addEventListener('input', () => requestFieldError(name));
 }
