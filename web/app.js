@@ -149,8 +149,17 @@ function addRoute({ path, weight, method = '', status = '', headers = '', body =
     <input id="route-path-${id}" data-field="path" type="text" aria-label="Path" required>
     <input id="route-weight-${id}" data-field="weight" type="number" min="1" max="100" aria-label="Weight percent" required>
     <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
-    <button class="route-details" type="button" popovertarget="route-settings-${id}">Request settings</button>
-    <div class="route-settings" id="route-settings-${id}" popover="auto" role="dialog" aria-label="Route request settings">
+    <button class="request-drawer-trigger route-details" type="button" aria-haspopup="dialog" aria-controls="route-settings-${id}">Request settings</button>
+    <dialog class="request-drawer" id="route-settings-${id}" aria-labelledby="route-settings-title-${id}" closedby="any">
+      <div class="request-drawer-head">
+        <h2 id="route-settings-title-${id}">Request settings</h2>
+        <button class="secondary request-drawer-close" type="button" data-close-settings>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+          Close
+        </button>
+      </div>
       <div class="extended">
         <div>
           <label for="route-headers-${id}">Headers <span class="muted">Optional JSON</span></label>
@@ -161,12 +170,12 @@ function addRoute({ path, weight, method = '', status = '', headers = '', body =
           <textarea id="route-body-${id}" data-field="body" rows="4" spellcheck="false"></textarea>
         </div>
       </div>
-      <div class="route-settings-footer">
+      <div class="request-drawer-footer">
         <label for="route-status-${id}">Expected HTTP status</label>
         <input id="route-status-${id}" data-field="status" type="number" min="100" max="599">
         <button class="text-button" type="button" data-done>Done</button>
       </div>
-    </div>
+    </dialog>
   `;
   const pathInput = row.querySelector('[data-field="path"]');
   const weightInput = row.querySelector('[data-field="weight"]');
@@ -180,42 +189,25 @@ function addRoute({ path, weight, method = '', status = '', headers = '', body =
   row.querySelector('[data-field="headers"]').value = headers;
   row.querySelector('[data-field="body"]').value = body;
   methodInput.addEventListener('change', updateForm);
-  const settings = row.querySelector('.route-settings');
+  const settings = row.querySelector('dialog');
   const trigger = row.querySelector('.route-details');
-  settings.addEventListener('beforetoggle', ({ newState }) => {
-    if (newState !== 'open') return;
-    const viewport = document.documentElement;
-    const margin = 12;
-    const gap = 6;
-    let bounds = trigger.getBoundingClientRect();
-    if (viewport.clientHeight - bounds.bottom - gap - margin < 270) {
-      trigger.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      bounds = trigger.getBoundingClientRect();
-    }
-    settings.dataset.openScrollTop = String(routeList.scrollTop);
-    const width = Math.min(Math.max(row.clientWidth, requestDetails.clientWidth, 360), viewport.clientWidth - margin * 2);
-    const top = bounds.bottom + gap;
-    settings.style.width = width + 'px';
-    settings.style.left = Math.max(margin, Math.min(bounds.left, viewport.clientWidth - width - margin)) + 'px';
-    settings.style.top = top + 'px';
-    settings.style.maxHeight = Math.max(0, viewport.clientHeight - top - margin) + 'px';
-    settings.setAttribute('aria-label', `Request settings for ${methodInput.value || fields.method.value} ${pathInput.value.trim() || '/'}`);
-  });
-  function closeSettings() {
-    if (statusInput.reportValidity()) {
-      settings.hidePopover();
-      trigger.focus();
-    }
+  function openSettings() {
+    if (form.querySelector('.request-drawer[open]')) return;
+    settings.querySelector('h2').textContent = `${methodInput.value || fields.method.value} ${pathInput.value.trim() || '/'}`;
+    settings.showModal();
   }
+  function closeSettings() {
+    if (statusInput.reportValidity()) settings.close();
+  }
+  trigger.addEventListener('click', openSettings);
+  row.querySelector('[data-close-settings]').addEventListener('click', () => settings.close());
   row.querySelector('[data-done]').addEventListener('click', closeSettings);
   statusInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     closeSettings();
   });
-  statusInput.addEventListener('invalid', () => {
-    if (!routeList.querySelector(':popover-open')) settings.showPopover();
-  });
+  statusInput.addEventListener('invalid', openSettings);
   row.querySelector('[data-remove]').addEventListener('click', () => {
     if (routeList.children.length <= 1) return;
     row.remove();
@@ -772,7 +764,7 @@ function requestFieldError(field, message = '') {
   output.textContent = message;
   if (message) {
     input.setAttribute('aria-invalid', 'true');
-    requestDetails.open = true;
+    if (!requestDetails.open) requestDetails.showModal();
     input.focus();
   } else {
     input.removeAttribute('aria-invalid');
@@ -1014,11 +1006,9 @@ byId('close-report').addEventListener('click', () => setDrawer(false));
 byId('drawer-backdrop').addEventListener('click', () => setDrawer(false));
 byId('busy-ok').addEventListener('click', () => setBusyPrompt(false));
 byId('busy-backdrop').addEventListener('click', () => setBusyPrompt(false));
-document.addEventListener('click', (event) => {
-  if (requestDetails.open && !event.composedPath().includes(requestDetails)) {
-    requestDetails.open = false;
-  }
-});
+byId('open-request-details').addEventListener('click', () => requestDetails.showModal());
+byId('close-request-details').addEventListener('click', () => requestDetails.close());
+byId('done-request-details').addEventListener('click', () => requestDetails.close());
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (byId('busy-prompt').classList.contains('is-open')) {
@@ -1044,10 +1034,6 @@ addRouteButton.addEventListener('click', () => {
   const weightInput = addRoute({ path: '', weight: Math.round(100 / (routeList.children.length + 1)) });
   rebalanceRouteWeights(weightInput);
   updateForm();
-});
-routeList.addEventListener('scroll', () => {
-  const settings = routeList.querySelector(':popover-open');
-  if (settings && Number(settings.dataset.openScrollTop) !== routeList.scrollTop) settings.hidePopover();
 });
 fields.profile.addEventListener('change', updateForm);
 fields.method.addEventListener('change', () => {

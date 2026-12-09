@@ -39,8 +39,17 @@
                   </select>
                   <input id="url" name="url" type="url" placeholder="https://api.example.com" required>
                 </div>
-                <details id="request-details">
-                  <summary>Default request headers and body</summary>
+                <button class="request-drawer-trigger" id="open-request-details" type="button" aria-haspopup="dialog" aria-controls="request-details">Default request headers and body</button>
+                <dialog class="request-drawer" id="request-details" aria-labelledby="request-details-title" closedby="any">
+                  <div class="request-drawer-head">
+                    <h2 id="request-details-title">Default request headers and body</h2>
+                    <button class="secondary request-drawer-close" id="close-request-details" type="button">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                        <path d="m6 6 12 12M18 6 6 18" />
+                      </svg>
+                      Close
+                    </button>
+                  </div>
                   <div class="extended">
                     <div>
                       <label for="headers">Headers <span class="muted">Optional JSON</span></label>
@@ -53,7 +62,10 @@
                       <p class="field-error" id="body-error" role="alert" hidden></p>
                     </div>
                   </div>
-                </details>
+                  <div class="request-drawer-footer">
+                    <button class="text-button" id="done-request-details" type="button">Done</button>
+                  </div>
+                </dialog>
               </fieldset>
               <div class="split">
                 <div class="routes" id="routes-panel">
