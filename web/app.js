@@ -193,6 +193,13 @@ export function setCollectionLoad(selection) {
   return true;
 }
 
+export function formatMethodMix(weights) {
+  const entries = Object.entries(weights);
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  const format = new Intl.NumberFormat(undefined, { style: 'percent', maximumSignificantDigits: 4 });
+  return entries.map(([method, weight]) => method + ' ' + format.format(weight / total)).join(' · ');
+}
+
 function setControlsDisabled(disabled) {
   const skip = new Set(['cancel']);
   for (const element of form.querySelectorAll('input, select, textarea, button')) {
@@ -255,9 +262,12 @@ function updateForm() {
   fields.status.disabled = collectionMode;
   for (const input of routeList.querySelectorAll('input')) input.disabled = collectionMode;
   if (collectionMode) {
-    const { collection, requestIds } = collectionLoad;
+    const { collection, requestIds, methodWeights } = collectionLoad;
     byId('k6-collection-selection').textContent = (collection.info.name || 'Postman collection') +
       ' · ' + requestIds.length + (requestIds.length === 1 ? ' request' : ' requests');
+    byId('k6-collection-mode').textContent = methodWeights
+      ? 'Target mix · ' + formatMethodMix(methodWeights)
+      : 'Each virtual user runs these requests in collection order.';
   }
   const profile = fields.profile.value;
   const timed = ramping.has(profile);

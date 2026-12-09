@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { generate } from './generator.js';
+import { generate, validateMethodWeights } from './generator.js';
 import { profiles } from './profiles.js';
 import { getCollectionRun, startCollectionRun } from './collection-runs.js';
 import { collectionForK6, previewCollection } from './collection-plan.js';
@@ -216,8 +216,15 @@ function buildCase(input, useCollection) {
   const pace = { name: 'pace', kind: 'sleep', seconds: 0.25 };
   if (useCollection) {
     let collection;
-    try { collection = collectionForK6(input.collectionRun); }
-    catch (error) { throw new InputError(error.message); }
+    const methodWeights = input.collectionRun?.methodWeights;
+    try {
+      collection = collectionForK6(input.collectionRun);
+      if (methodWeights !== undefined) {
+        validateMethodWeights(methodWeights, collection.selected.map(({ method }) => method));
+      }
+    } catch (error) {
+      throw new InputError(error.message);
+    }
     const { title, selected } = collection;
     const usedNames = new Set();
     const steps = selected.map(({ method, name, path, headers, body }, index) => {
@@ -233,7 +240,10 @@ function buildCase(input, useCollection) {
     });
     const config = {
       name: 'web-collection', vars: { requests: selected }, thresholds,
-      scenarios: { collection: { profile, workload: workload(peak), steps: smoke ? steps : [...steps, pace] } },
+      scenarios: { collection: {
+        profile, workload: workload(peak), steps: smoke ? steps : [...steps, pace],
+        ...(methodWeights !== undefined && { methodWeights }),
+      } },
     };
     const requests = selected.map(({ method, name, path, url }, index) => ({
       method, name, path, origin: new URL(url).origin, step: steps[index].name,

@@ -202,7 +202,7 @@ test('dashboard identifies unexpected HTTP responses and reports results for 50 
 test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6Available, timeout: 20000 }, async (t) => {
   const calls = [];
   const server = fixture();
-  server.on('request', (req) => calls.push({ method: req.method, auth: req.headers.authorization }));
+  server.on('request', (req) => calls.push({ method: req.method, path: req.url, auth: req.headers.authorization }));
   const target = await listen(t, server);
   const dashboard = spawn(process.execPath, ['src/web.js'], {
     env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
@@ -218,13 +218,14 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
     { key: 'baseUrl', value: 'http://127.0.0.1:' + target, enabled: true },
     { key: 'token', value: 'demo-token', enabled: true },
   ] };
-  const response = await fetch(endpoint, {
+  const submit = (settings, selection) => fetch(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: t.signal,
     body: JSON.stringify({
-      profile: 'smoke', users: 1, duration: 5, p95: 1000, errorRate: 0,
-      collectionRun: { collection, environment, requestIds },
+      profile: 'smoke', users: 1, duration: 5, p95: 1000, errorRate: 0, ...settings,
+      collectionRun: { collection, environment, requestIds, ...selection },
     }),
   });
+  const response = await submit();
   const result = await response.json();
   assert.equal(response.status, 200, result.message);
   assert.equal(result.status, 'passed', JSON.stringify(result.report?.thresholdFailures));
@@ -236,6 +237,27 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
   assert.deepEqual(calls.map(({ method }) => method), result.requests.map(({ method }) => method));
   assert.ok(calls.every(({ auth }) => auth === 'Bearer demo-token'));
   assert.doesNotMatch(JSON.stringify(result), /demo-token/);
+
+  calls.length = 0;
+  const selection = { requestIds: ['0', '1.0', '1.1'], methodWeights: { GET: 30, POST: 50 } };
+  const weighted = await submit({ users: 16 }, selection);
+  const mix = await weighted.json();
+  assert.equal(weighted.status, 200, mix.message);
+  assert.equal(mix.status, 'passed');
+  assert.equal(mix.report.metrics.http_reqs.count, 16);
+  assert.equal(calls.filter(({ method }) => method === 'POST').length, 10);
+  assert.equal(calls.filter(({ method, path }) => method === 'GET' && path === '/ready').length, 3);
+  assert.equal(calls.filter(({ method, path }) => method === 'GET' && path === '/demo/items/1').length, 3);
+  assert.ok(calls.every(({ auth }) => auth === 'Bearer demo-token'));
+
+  calls.length = 0;
+  const missing = await submit({}, { ...selection, methodWeights: { GET: 30 } });
+  assert.equal(missing.status, 400);
+  assert.match((await missing.json()).message, /each selected HTTP method/);
+  const invalid = await submit({}, { ...selection, methodWeights: { GET: 30, POST: 0 } });
+  assert.equal(invalid.status, 400);
+  assert.match((await invalid.json()).message, /whole numbers from 1 to 100/);
+  assert.equal(calls.length, 0);
 });
 
 test('runs an authenticated HTTP workflow with polling, typed input and metrics', { skip: !k6Available }, async (t) => {

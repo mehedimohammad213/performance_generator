@@ -70,7 +70,7 @@
                     <h3 class="timeline-title" id="k6-collection-title">Postman collection</h3>
                   </div>
                   <p id="k6-collection-selection" class="help" role="status"></p>
-                  <p class="help">Each virtual user runs these requests in collection order.</p>
+                  <p id="k6-collection-mode" class="help"></p>
                   <button class="text-button" id="clear-k6-collection" type="button">Use manual routes</button>
                 </section>
                 <fieldset class="workload">
@@ -220,6 +220,15 @@
           <fieldset id="collection-methods" hidden>
             <legend>HTTP methods</legend>
             <div id="method-options" class="method-options"></div>
+            <label class="collection-weight-toggle">
+              <input id="collection-weighted" type="checkbox" aria-controls="collection-weight-settings">
+              Set k6 traffic weights
+            </label>
+            <div id="collection-weight-settings" hidden>
+              <p class="help" id="collection-weight-help">Set relative weights from 1 to 100. k6 sends one request per iteration and rotates through the selected requests for each method. Use this for independent requests.</p>
+              <div id="collection-weights" class="collection-weights"></div>
+              <p class="help" id="collection-weight-summary" aria-live="polite"></p>
+            </div>
           </fieldset>
         </fieldset>
         <p id="collection-error" class="field-error" role="alert" hidden></p>

@@ -17,6 +17,14 @@ function requireCase(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+export function validateMethodWeights(weights, methods) {
+  const selected = new Set(methods);
+  requireCase(object(weights) && selected.size > 0 && Object.keys(weights).length === selected.size &&
+    [...selected].every((method) => own(weights, method)), 'Set a traffic weight for each selected HTTP method.');
+  requireCase(Object.values(weights).every((weight) => Number.isInteger(weight) && weight >= 1 && weight <= 100),
+    'Traffic weights must be whole numbers from 1 to 100.');
+}
+
 function validateSteps(steps, label, config, used) {
   requireCase(Array.isArray(steps) && steps.length > 0, `${label} requires at least one step`);
   const names = new Set();
@@ -97,6 +105,12 @@ function build(config, overrides) {
     const profile = profileOverride ?? scenario.profile ?? 'smoke';
     requireCase(own(profiles, profile), `Unknown profile: ${profile}`);
     validateSteps(scenario.steps, name, config, used);
+    if (own(scenario, 'methodWeights')) {
+      requireCase(scenario.steps.every(({ kind }) => kind === 'http' || kind === 'sleep'),
+        `${name} can only use HTTP and sleep steps with method weights`);
+      validateMethodWeights(scenario.methodWeights,
+        scenario.steps.filter(({ kind }) => kind === 'http').map(({ method }) => method ?? 'GET'));
+    }
     for (const step of scenario.steps) {
       for (const metric of Object.keys(step.sample ?? {})) sampleNames.add(metric);
     }

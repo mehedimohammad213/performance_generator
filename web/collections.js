@@ -1,4 +1,4 @@
-import { canSetCollectionTarget, setCollectionLoad, setCollectionTarget } from './app.js';
+import { canSetCollectionTarget, formatMethodMix, setCollectionLoad, setCollectionTarget } from './app.js';
 
 const byId = (id) => document.getElementById(id);
 const file = byId('collection-file');
@@ -7,6 +7,10 @@ const options = byId('method-options');
 const tbody = byId('collection-rows');
 const button = byId('collection-run');
 const k6Button = byId('collection-k6');
+const weighted = byId('collection-weighted');
+const weightSettings = byId('collection-weight-settings');
+const weightFields = byId('collection-weights');
+const weightSummary = byId('collection-weight-summary');
 const selectMatching = byId('select-matching');
 const progress = byId('collection-progress');
 const meter = byId('collection-meter');
@@ -14,6 +18,7 @@ const status = byId('collection-status');
 const drawer = byId('collection-drawer');
 const excluded = new Set();
 const visibleRows = new Map();
+const weightValues = new Map();
 let collection;
 let environment;
 let requests = [];
@@ -48,6 +53,49 @@ function selectedRequests() {
   return matches.filter(({ id }) => !excluded.has(id));
 }
 
+function k6Selection() {
+  return matches.length ? selectedRequests() : requests;
+}
+
+function readMethodWeights() {
+  const inputs = [...weightFields.querySelectorAll('input')];
+  if (inputs.length && inputs.every((input) => input.validity.valid)) {
+    return Object.fromEntries(inputs.map((input) => [input.name, input.valueAsNumber]));
+  }
+}
+
+function updateK6Selection() {
+  const selection = k6Selection();
+  weightSettings.hidden = !weighted.checked;
+  if (weighted.checked) {
+    const methods = [...new Set(selection.map(({ method }) => method))];
+    const currentMethods = [...weightFields.querySelectorAll('input')].map((input) => input.name);
+    if (methods.length !== currentMethods.length || methods.some((method, index) => method !== currentMethods[index])) {
+      weightFields.replaceChildren(...methods.map((method) => {
+        const label = element('label', method);
+        const input = element('input');
+        input.type = 'number';
+        input.name = method;
+        input.min = 1;
+        input.max = 100;
+        input.required = true;
+        input.value = weightValues.get(method) ?? '1';
+        input.setAttribute('aria-label', method + ' traffic weight');
+        input.setAttribute('aria-describedby', 'collection-weight-help');
+        label.append(input);
+        return label;
+      }));
+    }
+    const weights = readMethodWeights();
+    weightSummary.textContent = weights ? 'Target mix · ' + formatMethodMix(weights)
+      : methods.length ? 'Enter a whole number from 1 to 100 for each method.' : 'Select requests to set traffic weights.';
+    k6Button.disabled = running || !weights;
+  } else {
+    k6Button.disabled = running || !selection.length;
+  }
+  k6Button.textContent = matches.length ? 'Use ' + selection.length + ' in k6' : 'Use all in k6';
+}
+
 function updateSelection() {
   const count = selectedRequests().length;
   const matching = matches.length;
@@ -57,8 +105,7 @@ function updateSelection() {
   button.disabled = running || !count;
   button.textContent = running ? 'Running…' : count
     ? 'Run ' + count + (count === 1 ? ' request' : ' requests') : 'Run selected requests';
-  k6Button.disabled = running || (matching ? !count : !requests.length);
-  k6Button.textContent = matching ? 'Use ' + count + ' in k6' : 'Use all in k6';
+  updateK6Selection();
   selectMatching.disabled = running || !matching;
   selectMatching.checked = matching > 0 && count === matching;
   selectMatching.indeterminate = count > 0 && count < matching;
@@ -160,6 +207,9 @@ async function loadPreview(newCollection) {
   collection = undefined;
   if (newCollection) {
     excluded.clear();
+    weightValues.clear();
+    weightFields.replaceChildren();
+    weighted.checked = false;
     targetId = undefined;
   }
   results.clear();
@@ -215,6 +265,11 @@ file.addEventListener('change', () => loadPreview(true));
 environmentFile.addEventListener('change', () => loadPreview(false));
 
 options.addEventListener('change', renderRequests);
+weighted.addEventListener('change', updateK6Selection);
+weightFields.addEventListener('input', (event) => {
+  weightValues.set(event.target.name, event.target.value);
+  updateK6Selection();
+});
 selectMatching.addEventListener('change', () => {
   for (const { id } of matches) {
     if (selectMatching.checked) excluded.delete(id);
@@ -225,9 +280,9 @@ selectMatching.addEventListener('change', () => {
 
 k6Button.addEventListener('click', () => {
   if (!collection || k6Button.disabled) return;
-  const selection = matches.length ? selectedRequests() : requests;
-  const requestIds = selection.map(({ id }) => id);
-  if (setCollectionLoad({ collection, environment, requestIds })) {
+  const requestIds = k6Selection().map(({ id }) => id);
+  const methodWeights = weighted.checked ? readMethodWeights() : undefined;
+  if (setCollectionLoad({ collection, environment, requestIds, methodWeights })) {
     drawer.close();
     byId('profile').focus();
   }

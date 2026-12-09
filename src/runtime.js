@@ -228,6 +228,42 @@ function makeContext(data, run) {
   return { env: __ENV, vars: config.vars ?? {}, setup: data ?? {}, row, run, steps: Object.create(null) };
 }
 
+function buildMethodSchedule(steps, weights) {
+  const groups = new Map(Object.entries(weights).map(([method, weight]) =>
+    [method, { weight, score: 0, count: 0, requests: [] }]));
+  const delays = [];
+  for (const step of steps) {
+    if (step.kind === 'http') groups.get(step.method ?? 'GET').requests.push(step);
+    else delays.push(step);
+  }
+  const total = [...groups.values()].reduce((sum, group) => sum + group.weight, 0);
+  const schedule = [];
+  // Spread each method's requests across the cycle using smooth weighted round robin.
+  for (let index = 0; index < total; index++) {
+    let next;
+    for (const group of groups.values()) {
+      group.score += group.weight;
+      if (!next || group.score > next.score) next = group;
+    }
+    next.score -= total;
+    schedule.push({ group: next, offset: next.count++ });
+  }
+  return { schedule, delays };
+}
+
+const methodSchedules = new Map(Object.entries(config.scenarios)
+  .filter(([, scenario]) => scenario.methodWeights)
+  .map(([name, { steps, methodWeights }]) => [name, buildMethodSchedule(steps, methodWeights)]));
+
+function scenarioSteps(name, iteration) {
+  const mix = methodSchedules.get(name);
+  if (!mix) return config.scenarios[name].steps;
+  const { schedule, delays } = mix;
+  const { group, offset } = schedule[iteration % schedule.length];
+  const occurrence = Math.floor(iteration / schedule.length) * group.count + offset;
+  return [group.requests[occurrence % group.requests.length], ...delays];
+}
+
 async function runScenario(name, data) {
   const context = makeContext(data, {
     id: __ENV.PERF_RUN_ID ?? 'local',
@@ -237,7 +273,7 @@ async function runScenario(name, data) {
   });
   const started = Date.now();
   const tags = { workflow: name };
-  const passed = await runSteps(config.scenarios[name].steps, context, tags);
+  const passed = await runSteps(scenarioSteps(name, context.run.iteration), context, tags);
   transactionDuration.add(Date.now() - started, tags);
   transactionFailed.add(!passed, tags);
   transactionSuccesses.add(passed ? 1 : 0, tags);
