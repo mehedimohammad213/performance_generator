@@ -4,7 +4,7 @@ A Node.js CLI for ERA InfoTech that turns JSON workflows into executable k6 Java
 
 ## Run locally
 
-Use Node.js 20.6 or later and k6 2.4 or later. No npm dependencies are required. Run the fixture in one terminal.
+Use Node.js 20.6 or later and k6 2.4 or later. Install the project dependencies with `npm ci`. Run the fixture in one terminal.
 
 ```powershell
 npm run fixture
@@ -43,6 +43,29 @@ For independent requests, enable **Set k6 traffic percentages** in the Test runn
 Click **Run selected requests** to execute the checked requests with Newman. The runner keeps collection order and runs the existing Postman assertions. Include setup and cleanup requests explicitly when filtering a workflow. Review HTTP status, assertion outcomes, and failure details as the run progresses. If a Postman script skips a selected request, it appears as **Skipped**.
 
 From the project directory, run `npm run web` and open `http://127.0.0.1:5050`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
+
+## Run dashboard tests from the terminal
+
+Start `npm run fixture` in its own terminal to run the examples below. The dashboard commands run directly from files. To target another service, copy an example and edit its settings.
+
+```powershell
+npm run dashboard -- run examples/dashboard-routes.json --report reports/routes.json --pdf reports/routes.pdf
+npm run dashboard -- preview examples/demo.postman_collection.json
+npm run dashboard -- postman examples/demo.postman_collection.json --methods GET,POST --requests "0,1.1" --report reports/postman.json
+npm run dashboard -- run examples/dashboard-collection.json --report reports/collection.json --pdf reports/collection.pdf
+```
+
+Use `node src/dashboard-cli.js` with the same arguments for JSON on stdout without npm's command banner. In PowerShell, use `npm.cmd` in place of `npm` if script execution is disabled.
+
+| Settings | How to edit them |
+|---|---|
+| Routes and requests | Set `url`, `method`, and expected HTTP `status`. Set `headers` as an object of string values and `body` as text when needed. Add `routes` with `path` and `weight` values that add up to 100. Each route can override the method, status, headers, and body. |
+| Load and thresholds | Set `profile`, `users`, and `duration` in seconds. Profiles are `smoke`, `load`, `stress`, `spike`, `soak`, and `breakpoint`. For a custom stress, spike, or breakpoint timeline, set `baseline`, `rampUp`, `hold`, and `rampDown`. Set `p95` in milliseconds and `errorRate` as a percentage. |
+| Postman preview and assertions | Use `preview` to see request IDs and resolved routes. Use `postman` to run assertions with Newman. Both accept `--environment ENVIRONMENT.json`. With `postman`, omit `--methods` to include all methods and omit `--requests` to include all requests matching those methods. |
+| Postman load tests | Set `collectionRun.collectionFile` and optionally `environmentFile`. These paths are relative to the settings file. Use optional `methods` and `requestIds` arrays to limit the selection. Run in collection order by omitting `methodWeights`, or set percentages totaling 100 for independent requests. |
+| Reports and exit codes | Results are printed as JSON. k6 results include thresholds, latency samples, and per-user outcomes. Use `--report` to save JSON and `--pdf` to save a k6 PDF. Failed runs exit nonzero and still save available reports. Press Ctrl+C to stop a run. |
+
+To edit the browser dashboard itself, use `web/index.html` for layout and labels, `web/app.css` for styling, `web/app.js` for the form and results, and `web/collections.js` for the Postman drawer. The web and terminal commands share `src/dashboard-run.js` for k6 execution and `web/report-pdf.js` for PDF generation. Run `npm run web` to preview frontend edits. Restart the server after changing files in `src/`.
 
 ## Commands
 

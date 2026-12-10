@@ -75,7 +75,7 @@ test('collection runner executes selected methods and requests in collection ord
   const base = startup.match(/http:\/\/\S+$/)[0];
   const page = await fetch(base, { signal: t.signal });
   const html = await page.text();
-  assert.match(html, /id="open-collection"[^>]*>API Test Runner<\/button>\s*<button[^>]*id="open-test-types"/);
+  assert.match(html, /id="open-collection"[^>]*>Test runner<\/button>\s*<button[^>]*id="open-test-types"/);
   assert.match(html, /<dialog[^>]*id="collection-drawer"/);
   const legacy = await fetch(base + '/collections', { redirect: 'manual', signal: t.signal });
   assert.equal(legacy.headers.get('location'), '/#collection-drawer');
@@ -133,6 +133,59 @@ test('collection runner executes selected methods and requests in collection ord
   assert.equal(run.results[1].failed, 1);
   assert.equal(run.results[1].issues.length, 1);
   assert.match(run.results[1].issues[0], /found.*200.*404/);
+});
+
+test('dashboard CLI previews a Postman environment and saves selected assertion results', { timeout: 20000 }, async (t) => {
+  const port = await listen(t, fixture());
+  const directory = await temp(t);
+  const environment = join(directory, 'environment.json');
+  const report = join(directory, 'reports', 'postman.json');
+  await writeFile(environment, JSON.stringify({ values: [{ key: 'baseUrl', value: 'http://127.0.0.1:' + port }] }));
+  const args = ['examples/demo.postman_collection.json', '--environment', environment];
+  const cli = (command, options = []) => exec(process.execPath, ['src/dashboard-cli.js', command, ...args, ...options]);
+
+  const { requests } = JSON.parse((await cli('preview')).stdout);
+  assert.equal(requests[0].endpoint, 'http://127.0.0.1:' + port + '/ready');
+  const { stdout } = await cli('postman', ['--methods', 'GET,POST', '--requests', '1.1,0', '--report', report]);
+  const result = JSON.parse(stdout);
+  assert.equal(result.status, 'passed');
+  assert.deepEqual(result.results.map(({ id, httpStatus }) => [id, httpStatus]), [['0', 200], ['1.1', 201]]);
+  assert.equal(await readFile(report, 'utf8'), stdout);
+});
+
+test('dashboard CLI runs route and weighted collection settings and exports reports', { skip: !k6Available, timeout: 20000 }, async (t) => {
+  const port = await listen(t, fixture());
+  const directory = await temp(t);
+  const file = join(directory, 'settings.json');
+  const report = join(directory, 'reports', 'run.json');
+  const pdf = join(directory, 'reports', 'run.pdf');
+  const target = 'http://127.0.0.1:' + port;
+  const routes = JSON.parse(await readFile('examples/dashboard-routes.json', 'utf8'));
+  await writeFile(file, JSON.stringify({ ...routes, url: target }));
+
+  const args = ['src/dashboard-cli.js', 'run', file, '--report', report];
+  const first = await exec(process.execPath, [...args, '--pdf', pdf]);
+  const result = JSON.parse(first.stdout);
+  assert.equal(result.status, 'passed');
+  assert.deepEqual(result.routes.map(({ method, status }) => [method, status]), [['GET', 200], ['POST', 201]]);
+  assert.equal(result.virtualUsers.length, 2);
+  assert.equal(await readFile(report, 'utf8'), first.stdout);
+  assert.match(await readFile(pdf, 'latin1'), /^%PDF-1\.4/);
+
+  const collection = JSON.parse(await readFile('examples/dashboard-collection.json', 'utf8'));
+  await writeFile(join(directory, 'environment.json'), JSON.stringify({ values: [{ key: 'baseUrl', value: target }] }));
+  await writeFile(file, JSON.stringify({
+    ...collection,
+    collectionRun: {
+      ...collection.collectionRun,
+      collectionFile: resolve('examples/demo.postman_collection.json'),
+      environmentFile: 'environment.json',
+    },
+  }));
+  const weighted = JSON.parse((await exec(process.execPath, args)).stdout);
+  assert.equal(weighted.status, 'passed');
+  assert.deepEqual(weighted.requests.map(({ method, origin }) => [method, origin]), [['GET', target], ['POST', target]]);
+  assert.ok(weighted.samples.length > 0);
 });
 
 test('dashboard identifies unexpected HTTP responses and reports results for 50 virtual users', { skip: !k6Available, timeout: 20000 }, async (t) => {

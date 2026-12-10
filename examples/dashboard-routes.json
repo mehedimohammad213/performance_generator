@@ -1,0 +1,21 @@
+{
+  "url": "http://127.0.0.1:9090",
+  "method": "GET",
+  "status": 200,
+  "profile": "smoke",
+  "users": 2,
+  "duration": 5,
+  "p95": 500,
+  "errorRate": 0,
+  "routes": [
+    { "path": "/ready", "weight": 60 },
+    {
+      "path": "/demo/items",
+      "weight": 40,
+      "method": "POST",
+      "status": 201,
+      "headers": { "Content-Type": "application/json" },
+      "body": "{\"id\":1,\"name\":\"Test item\"}"
+    }
+  ]
+}

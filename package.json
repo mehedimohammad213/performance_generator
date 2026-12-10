@@ -11,6 +11,7 @@
     "fixture": "node examples/local-server.js",
     "perf": "node src/cli.js",
     "web": "node src/web.js",
+    "dashboard": "node src/dashboard-cli.js",
     "test": "node --test test/project.test.js"
   },
   "dependencies": {

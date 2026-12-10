@@ -1,0 +1,13 @@
+{
+  "profile": "load",
+  "users": 2,
+  "duration": 5,
+  "p95": 500,
+  "errorRate": 0,
+  "collectionRun": {
+    "collectionFile": "demo.postman_collection.json",
+    "methods": ["GET", "POST"],
+    "requestIds": ["0", "1.1"],
+    "methodWeights": { "GET": 60, "POST": 40 }
+  }
+}

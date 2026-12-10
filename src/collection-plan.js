@@ -154,3 +154,18 @@ export function planCollection(collection) {
   if (!requests.length) throw new Error('The collection has no requests.');
   return { tree, requests, entries };
 }
+
+export function selectCollectionRequests(requests, methods, requestIds) {
+  if (!Array.isArray(methods) || !methods.length ||
+      methods.some((method) => !requests.some((request) => request.method === method))) {
+    throw new Error('Choose one or more HTTP methods from the collection.');
+  }
+  const matches = requests.filter(({ method }) => methods.includes(method));
+  if (requestIds !== undefined && (!Array.isArray(requestIds) ||
+      requestIds.some((id) => !matches.some((request) => request.id === id)))) {
+    throw new Error('Choose requests that match the selected methods.');
+  }
+  const selected = requestIds === undefined ? matches : matches.filter(({ id }) => requestIds.includes(id));
+  if (!selected.length) throw new Error('Choose at least one request to run.');
+  return selected;
+}

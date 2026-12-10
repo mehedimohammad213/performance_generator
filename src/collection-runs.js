@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import newman from 'newman';
-import { collectionEnvironment, planCollection } from './collection-plan.js';
+import { collectionEnvironment, planCollection, selectCollectionRequests } from './collection-plan.js';
 
 const runs = new Map();
 
@@ -15,17 +15,7 @@ function errorText(error) {
 export function startCollectionRun({ collection, environment, methods, requestIds } = {}) {
   const { tree, requests } = planCollection(collection);
   collectionEnvironment(environment);
-  if (!Array.isArray(methods) || !methods.length ||
-      methods.some((method) => !requests.some((request) => request.method === method))) {
-    throw new Error('Choose one or more HTTP methods from the collection.');
-  }
-  const matches = requests.filter(({ method }) => methods.includes(method));
-  if (requestIds !== undefined && (!Array.isArray(requestIds) ||
-      requestIds.some((id) => !matches.some((request) => request.id === id)))) {
-    throw new Error('Choose requests that match the selected methods.');
-  }
-  const selected = requestIds === undefined ? matches : matches.filter(({ id }) => requestIds.includes(id));
-  if (!selected.length) throw new Error('Choose at least one request to run.');
+  const selected = selectCollectionRequests(requests, methods, requestIds);
 
   const results = selected.map(({ endpoint, ...row }) => ({
     ...row, executions: 0, httpStatus: null, passed: 0, failed: 0, issues: [],
