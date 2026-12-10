@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Local API Runner Demo - 50 Requests",
-    "description": "Run node examples/local-server.js before running this collection. The demo items simulate responses independently, so any method or request can run on its own. No Postman environment is required.",
+    "description": "Run node k6/examples/local-server.js before running this collection. The demo items simulate responses independently, so any method or request can run on its own. No Postman environment is required.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

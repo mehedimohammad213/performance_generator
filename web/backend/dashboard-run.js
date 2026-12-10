@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { generate, validateMethodWeights } from './generator.js';
-import { profiles } from './profiles.js';
+import { generate, validateMethodWeights } from '../../k6/src/generator.js';
+import { profiles } from '../../k6/src/profiles.js';
 import { collectionForK6 } from './collection-plan.js';
 
 const defaultHttpStatuses = { GET: 200, POST: 201, PUT: 200, PATCH: 200, DELETE: 204, HEAD: 200, OPTIONS: 200 };

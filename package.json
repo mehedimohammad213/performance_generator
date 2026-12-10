@@ -8,11 +8,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "fixture": "node examples/local-server.js",
-    "perf": "node src/cli.js",
-    "web": "node src/web.js",
-    "dashboard": "node src/dashboard-cli.js",
-    "test": "node --test test/project.test.js"
+    "fixture": "node k6/examples/local-server.js",
+    "perf": "node k6/src/cli.js",
+    "web": "node web/backend/web.js",
+    "dashboard": "node web/backend/dashboard-cli.js",
+    "test": "node --test k6/test/project.test.js"
   },
   "dependencies": {
     "newman": "^6.2.3",

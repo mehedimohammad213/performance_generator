@@ -2,6 +2,16 @@
 
 A Node.js CLI for ERA InfoTech that turns JSON workflows into executable k6 JavaScript. Use the same generator for fintech, ERP, IoT, e-commerce, and other systems by supplying each project's operations, data, target environment, and performance thresholds.
 
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `k6/` | CLI, generator, runtime, load profiles, examples, tests, and presentation materials. Default scripts and reports go in `k6/generated/` and `k6/reports/`. |
+| `web/frontend/` | Dashboard HTML, CSS, browser JavaScript, and shared PDF renderer. |
+| `web/backend/` | Dashboard HTTP server, dashboard CLI, and k6 and Postman orchestration. |
+
+Run the npm commands from the repository root.
+
 ## Run locally
 
 Use Node.js 20.6 or later and k6 2.4 or later. Install the project dependencies with `npm ci`. Run the fixture in one terminal.
@@ -10,10 +20,10 @@ Use Node.js 20.6 or later and k6 2.4 or later. Install the project dependencies 
 npm run fixture
 ```
 
-Set `BASE_URL=http://127.0.0.1:9090` in the project-root `.env` file. In a second terminal, run the checkout smoke test. This command works in Bash and PowerShell.
+Set `BASE_URL=http://127.0.0.1:9090` in the `k6/.env` file. In a second terminal, run the checkout smoke test. This command works in Bash and PowerShell.
 
 ```text
-node --env-file=.env src/cli.js run examples/commerce.json --scenario checkout --once
+node --env-file=k6/.env k6/src/cli.js run k6/examples/commerce.json --scenario checkout --once
 ```
 
 Run the WebSocket, unary gRPC, and file upload scenarios.
@@ -21,12 +31,12 @@ Run the WebSocket, unary gRPC, and file upload scenarios.
 ```powershell
 $env:WS_URL = 'ws://127.0.0.1:9090/echo'
 $env:GRPC_ADDRESS = '127.0.0.1:9091'
-node src/cli.js run examples/protocols.json
+node k6/src/cli.js run k6/examples/protocols.json
 ```
 
-For the hybrid HTTP and browser suite, make Chromium available to k6. Set `K6_BROWSER_EXECUTABLE_PATH` if k6 cannot locate it. Use `node src/cli.js run examples/commerce.json --once` to run each scenario once. Use the same command without `--once` for the configured traffic.
+For the hybrid HTTP and browser suite, make Chromium available to k6. Set `K6_BROWSER_EXECUTABLE_PATH` if k6 cannot locate it. Use `node k6/src/cli.js run k6/examples/commerce.json --once` to run each scenario once. Use the same command without `--once` for the configured traffic.
 
-For MQTT, set `MQTT_BROKER` and run `node src/cli.js run examples/mqtt.json`. The adapter uses the Grafana MQTT extension. Supply an extension-enabled binary with `--k6` when automatic extension resolution is unavailable. The example uses a unique topic per iteration and measures delivery back through the broker. [Grafana MQTT extension](https://grafana.com/docs/k6/latest/javascript-api/k6-x-mqtt/)
+For MQTT, set `MQTT_BROKER` and run `node k6/src/cli.js run k6/examples/mqtt.json`. The adapter uses the Grafana MQTT extension. Supply an extension-enabled binary with `--k6` when automatic extension resolution is unavailable. The example uses a unique topic per iteration and measures delivery back through the broker. [Grafana MQTT extension](https://grafana.com/docs/k6/latest/javascript-api/k6-x-mqtt/)
 
 ## Browser dashboard
 
@@ -42,20 +52,20 @@ For independent requests, enable **Set k6 traffic percentages** in the Test runn
 
 Click **Run selected requests** to execute the checked requests with Newman. The runner keeps collection order and runs the existing Postman assertions. Include setup and cleanup requests explicitly when filtering a workflow. Review HTTP status, assertion outcomes, and failure details as the run progresses. If a Postman script skips a selected request, it appears as **Skipped**.
 
-From the project directory, run `npm run web` and open `http://127.0.0.1:5050`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [examples/routes.json](examples/routes.json) for a weighted multi-path CLI case.
+From the project directory, run `npm run web` and open `http://127.0.0.1:5050`. The dashboard includes demo routes. Enter a base URL, add one or more paths with traffic weights that total 100% (for example 60% `/home`, 20% `/product`, 20% `/blog`), choose a load profile, set the workload and thresholds, then select **Run test**. Virtual users are split across routes by weight. For stress, spike, and breakpoint profiles, set baseline VUs plus ramp-up, peak hold, and ramp-down seconds in the VU timeline. Keep targets and secrets in `k6/.env` for CLI runs. Load shape belongs in the dashboard or case JSON `workload.stages`. Review the latency chart and threshold outcomes. To copy the run data, open **Log / Report**, select **JSON**, and click **Copy JSON**. Use the CLI for multi-step cases and protocol adapters, or run [k6/examples/routes.json](k6/examples/routes.json) for a weighted multi-path CLI case.
 
 ## Run dashboard tests from the terminal
 
 Start `npm run fixture` in its own terminal to run the examples below. The dashboard commands run directly from files. To target another service, copy an example and edit its settings.
 
 ```powershell
-npm run dashboard -- run examples/dashboard-routes.json --report reports/routes.json --pdf reports/routes.pdf
-npm run dashboard -- preview examples/demo.postman_collection.json
-npm run dashboard -- postman examples/demo.postman_collection.json --methods GET,POST --requests "0,1.1" --report reports/postman.json
-npm run dashboard -- run examples/dashboard-collection.json --report reports/collection.json --pdf reports/collection.pdf
+npm run dashboard -- run k6/examples/dashboard-routes.json --report k6/reports/routes.json --pdf k6/reports/routes.pdf
+npm run dashboard -- preview k6/examples/demo.postman_collection.json
+npm run dashboard -- postman k6/examples/demo.postman_collection.json --methods GET,POST --requests "0,1.1" --report k6/reports/postman.json
+npm run dashboard -- run k6/examples/dashboard-collection.json --report k6/reports/collection.json --pdf k6/reports/collection.pdf
 ```
 
-Use `node src/dashboard-cli.js` with the same arguments for JSON on stdout without npm's command banner. In PowerShell, use `npm.cmd` in place of `npm` if script execution is disabled.
+Use `node web/backend/dashboard-cli.js` with the same arguments for JSON on stdout without npm's command banner. In PowerShell, use `npm.cmd` in place of `npm` if script execution is disabled.
 
 | Settings | How to edit them |
 |---|---|
@@ -65,21 +75,21 @@ Use `node src/dashboard-cli.js` with the same arguments for JSON on stdout witho
 | Postman load tests | Set `collectionRun.collectionFile` and optionally `environmentFile`. These paths are relative to the settings file. Use optional `methods` and `requestIds` arrays to limit the selection. Run in collection order by omitting `methodWeights`, or set percentages totaling 100 for independent requests. |
 | Reports and exit codes | Results are printed as JSON. k6 results include thresholds, latency samples, and per-user outcomes. Use `--report` to save JSON and `--pdf` to save a k6 PDF. Failed runs exit nonzero and still save available reports. Press Ctrl+C to stop a run. |
 
-To edit the browser dashboard itself, use `web/index.html` for layout and labels, `web/app.css` for styling, `web/app.js` for the form and results, and `web/collections.js` for the Postman drawer. The web and terminal commands share `src/dashboard-run.js` for k6 execution and `web/report-pdf.js` for PDF generation. Run `npm run web` to preview frontend edits. Restart the server after changing files in `src/`.
+To edit the browser dashboard itself, use `web/frontend/index.html` for layout and labels, `web/frontend/app.css` for styling, `web/frontend/app.js` for the form and results, and `web/frontend/collections.js` for the Postman drawer. The web and terminal commands share `web/backend/dashboard-run.js` for k6 execution and `web/frontend/report-pdf.js` for PDF generation. Run `npm run web` to preview frontend edits. Restart the server after changing files in `web/backend/` or `k6/src/`.
 
 ## Commands
 
 | Command | Output |
 |---|---|
-| `node src/cli.js list` | Load profile names and performance objectives. |
-| `node src/cli.js generate CASE.json --out generated/case.js` | k6 JavaScript script. |
-| `node src/cli.js run CASE.json --report reports/result.json` | k6 exit code and a JSON report. |
-| `node src/cli.js compare BASELINE.json CANDIDATE.json --rules examples/comparison-rules.json` | Pass/fail and metric deltas. A regression or missing required metric exits nonzero. |
-| `node --test test/project.test.js` | Unit and loopback integration tests. Set `K6_BROWSER_EXECUTABLE_PATH` to include Chromium and `PERF_TEST_MQTT=1` to include MQTT. |
+| `node k6/src/cli.js list` | Load profile names and performance objectives. |
+| `node k6/src/cli.js generate CASE.json --out k6/generated/case.js` | k6 JavaScript script. |
+| `node k6/src/cli.js run CASE.json --report k6/reports/result.json` | k6 exit code and a JSON report. |
+| `node k6/src/cli.js compare BASELINE.json CANDIDATE.json --rules k6/examples/comparison-rules.json` | Pass/fail and metric deltas. A regression or missing required metric exits nonzero. |
+| `npm test` | Unit and loopback integration tests. Set `K6_BROWSER_EXECUTABLE_PATH` to include Chromium and `PERF_TEST_MQTT=1` to include MQTT. |
 
 `generate` and `run` accept `--scenario NAME` and `--profile NAME`. Use `--once` or `--profile smoke` to run each selected scenario once without its load-specific thresholds. The default smoke checks require a successful transaction per scenario and zero failed transactions. Setup and teardown still run. Use `--skip-lifecycle` when a case can run independently of those steps.
 
-Run the generated script directly with `k6 run generated/case.js` when you want additional k6 flags or outputs. Set `PERF_REPORT` to write the same JSON report. Generated scripts that use proto files, uploads, or adapters reference those assets by relative path. Keep their directory layout when moving them or package them with k6.
+Run the generated script directly with `k6 run k6/generated/case.js` when you want additional k6 flags or outputs. Set `PERF_REPORT` to write the same JSON report. Generated scripts that use proto files, uploads, or adapters reference those assets by relative path. Keep their directory layout when moving them or package them with k6.
 
 ## Load profiles
 
@@ -150,8 +160,8 @@ An adapter module exports a default function receiving `(input, context)`. It ca
 | Regression | Compare a candidate against a matching baseline with explicit tolerances. |
 | Configuration comparison | Repeat a controlled workload across configurations and compare the reports. |
 
-The [operations example](examples/operations.json) combines competing workloads, resource samples, and a readiness probe. For the local fixture, set `METRICS_URL` to `http://127.0.0.1:9090/metrics` and `RECOVERY_URL` to `http://127.0.0.1:9090/ready`. For infrastructure experiments, target staging and schedule the scaling event, outage, network condition, or dataset change through that environment's controls. k6 supplies the traffic and probes. Use a device tooling integration for native mobile rendering or hardware performance.
+The [operations example](k6/examples/operations.json) combines competing workloads, resource samples, and a readiness probe. For the local fixture, set `METRICS_URL` to `http://127.0.0.1:9090/metrics` and `RECOVERY_URL` to `http://127.0.0.1:9090/ready`. For infrastructure experiments, target staging and schedule the scaling event, outage, network condition, or dataset change through that environment's controls. k6 supplies the traffic and probes. Use a device tooling integration for native mobile rendering or hardware performance.
 
-The [capacity sweep](examples/capacity.json) runs three sequential arrival rates and reports latency and dropped iterations for each level. Set meaningful rates and durations for your service. Compare the highest passing level across data sizes or resource configurations.
+The [capacity sweep](k6/examples/capacity.json) runs three sequential arrival rates and reports latency and dropped iterations for each level. Set meaningful rates and durations for your service. Compare the highest passing level across data sizes or resource configurations.
 
 The example durations, traffic rates, and thresholds are illustrative. Set production-like traffic targets and acceptance criteria from the project being tested. Use sandbox accounts and payment providers for write workflows that interact with external systems.

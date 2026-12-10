@@ -2,10 +2,13 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile, mkdir } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compare } from './compare.js';
 import { generate } from './generator.js';
 import { objectives, profiles } from './profiles.js';
+
+const k6Directory = fileURLToPath(new URL('../', import.meta.url));
 
 const help = `ERA InfoTech performance test generator
 
@@ -75,8 +78,8 @@ async function main() {
   const name = basename(source, extname(source));
   const runId = randomUUID();
   const key = command === 'run' ? `${name}-${runId}` : name;
-  const output = resolve(values.out ?? `generated/${key}.js`);
-  const report = resolve(values.report ?? `reports/${key}.json`);
+  const output = resolve(values.out ?? resolve(k6Directory, 'generated', `${key}.js`));
+  const report = resolve(values.report ?? resolve(k6Directory, 'reports', `${key}.json`));
   if (command === 'run' && [resolve(source), output].includes(report)) {
     throw new Error('Report must have a separate path');
   }

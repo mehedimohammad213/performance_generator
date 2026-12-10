@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { planCollection, previewCollection, selectCollectionRequests } from './collection-plan.js';
 import { getCollectionRun, startCollectionRun } from './collection-runs.js';
 import { runDashboard } from './dashboard-run.js';
-import { buildReportPdf } from '../web/report-pdf.js';
+import { buildReportPdf } from '../frontend/report-pdf.js';
 
 const help = `ERA InfoTech dashboard commands
 

@@ -50,7 +50,7 @@ async function run(t, casePath, env, settings) {
 test('generates every load profile and validates scripts with k6 when installed', async (t) => {
   const directory = await temp(t);
   for (const profile of Object.keys(profiles)) {
-    const script = await generate('examples/commerce.json', join(directory, profile + '.js'), {
+    const script = await generate('k6/examples/commerce.json', join(directory, profile + '.js'), {
       scenario: 'checkout', profile,
     });
     const code = await readFile(script, 'utf8');
@@ -66,7 +66,7 @@ test('collection runner executes selected methods and requests in collection ord
     const status = req.method === 'POST' ? 201 : req.headers['x-ready'] === 'yes' ? 404 : 401;
     res.writeHead(status).end();
   }));
-  const dashboard = spawn(process.execPath, ['src/web.js'], {
+  const dashboard = spawn(process.execPath, ['web/backend/web.js'], {
     env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
   });
   t.after(() => dashboard.kill());
@@ -141,8 +141,8 @@ test('dashboard CLI previews a Postman environment and saves selected assertion 
   const environment = join(directory, 'environment.json');
   const report = join(directory, 'reports', 'postman.json');
   await writeFile(environment, JSON.stringify({ values: [{ key: 'baseUrl', value: 'http://127.0.0.1:' + port }] }));
-  const args = ['examples/demo.postman_collection.json', '--environment', environment];
-  const cli = (command, options = []) => exec(process.execPath, ['src/dashboard-cli.js', command, ...args, ...options]);
+  const args = ['k6/examples/demo.postman_collection.json', '--environment', environment];
+  const cli = (command, options = []) => exec(process.execPath, ['web/backend/dashboard-cli.js', command, ...args, ...options]);
 
   const { requests } = JSON.parse((await cli('preview')).stdout);
   assert.equal(requests[0].endpoint, 'http://127.0.0.1:' + port + '/ready');
@@ -160,10 +160,10 @@ test('dashboard CLI runs route and weighted collection settings and exports repo
   const report = join(directory, 'reports', 'run.json');
   const pdf = join(directory, 'reports', 'run.pdf');
   const target = 'http://127.0.0.1:' + port;
-  const routes = JSON.parse(await readFile('examples/dashboard-routes.json', 'utf8'));
+  const routes = JSON.parse(await readFile('k6/examples/dashboard-routes.json', 'utf8'));
   await writeFile(file, JSON.stringify({ ...routes, url: target }));
 
-  const args = ['src/dashboard-cli.js', 'run', file, '--report', report];
+  const args = ['web/backend/dashboard-cli.js', 'run', file, '--report', report];
   const first = await exec(process.execPath, [...args, '--pdf', pdf]);
   const result = JSON.parse(first.stdout);
   assert.equal(result.status, 'passed');
@@ -172,13 +172,13 @@ test('dashboard CLI runs route and weighted collection settings and exports repo
   assert.equal(await readFile(report, 'utf8'), first.stdout);
   assert.match(await readFile(pdf, 'latin1'), /^%PDF-1\.4/);
 
-  const collection = JSON.parse(await readFile('examples/dashboard-collection.json', 'utf8'));
+  const collection = JSON.parse(await readFile('k6/examples/dashboard-collection.json', 'utf8'));
   await writeFile(join(directory, 'environment.json'), JSON.stringify({ values: [{ key: 'baseUrl', value: target }] }));
   await writeFile(file, JSON.stringify({
     ...collection,
     collectionRun: {
       ...collection.collectionRun,
-      collectionFile: resolve('examples/demo.postman_collection.json'),
+      collectionFile: resolve('k6/examples/demo.postman_collection.json'),
       environmentFile: 'environment.json',
     },
   }));
@@ -203,7 +203,7 @@ test('dashboard identifies unexpected HTTP responses and reports results for 50 
     for await (const chunk of req) body += chunk;
     res.writeHead(!req.headers.authorization ? 401 : !body ? 422 : 200).end();
   }));
-  const dashboard = spawn(process.execPath, ['src/web.js'], {
+  const dashboard = spawn(process.execPath, ['web/backend/web.js'], {
     env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
   });
   t.after(() => dashboard.kill());
@@ -262,7 +262,7 @@ test('dashboard runs mixed manual methods with per-route settings', { skip: !k6A
     const status = req.headers['x-request'] === 'denied' ? 401 : statuses[req.method];
     res.writeHead(status ?? 405).end();
   }));
-  const dashboard = spawn(process.execPath, ['src/web.js'], {
+  const dashboard = spawn(process.execPath, ['web/backend/web.js'], {
     env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
   });
   t.after(() => dashboard.kill());
@@ -318,14 +318,14 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
   const server = fixture();
   server.on('request', (req) => calls.push({ method: req.method, path: req.url, auth: req.headers.authorization }));
   const target = await listen(t, server);
-  const dashboard = spawn(process.execPath, ['src/web.js'], {
+  const dashboard = spawn(process.execPath, ['web/backend/web.js'], {
     env: { ...process.env, PERF_WEB_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
   });
   t.after(() => dashboard.kill());
   const lines = createInterface({ input: dashboard.stdout });
   const [startup] = await once(lines, 'line', { signal: t.signal });
   const endpoint = new URL('/api/run-collection', startup.match(/http:\/\/\S+$/)[0]);
-  const collection = JSON.parse(await readFile('examples/demo.postman_collection.json', 'utf8'));
+  const collection = JSON.parse(await readFile('k6/examples/demo.postman_collection.json', 'utf8'));
   collection.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}' }] };
   const requestIds = ['0', ...collection.item.slice(1).flatMap(({ item }, i) => item.map((_, j) => (i + 1) + '.' + j))];
   const environment = { values: [
@@ -376,7 +376,7 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
 
 test('runs an authenticated HTTP workflow with polling, typed input and metrics', { skip: !k6Available }, async (t) => {
   const port = await listen(t, fixture());
-  const { report } = await run(t, 'examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, {
+  const { report } = await run(t, 'k6/examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, {
     scenario: 'checkout', once: true,
   });
   assert.equal(report.metrics.perf_transaction_successes.count, 1);
@@ -412,7 +412,7 @@ test('executes shortened versions of all six load profiles', { skip: !k6Availabl
 test('runs file upload, websocket and unary gRPC together', { skip: !k6Available }, async (t) => {
   const port = await listen(t, fixture());
   const grpcPort = await listen(t, grpcFixture());
-  const { report } = await run(t, 'examples/protocols.json', {
+  const { report } = await run(t, 'k6/examples/protocols.json', {
     BASE_URL: 'http://127.0.0.1:' + port,
     WS_URL: 'ws://127.0.0.1:' + port + '/echo',
     GRPC_ADDRESS: '127.0.0.1:' + grpcPort,
@@ -426,7 +426,7 @@ test('runs browser journey and API workflow in one report', {
   skip: !k6Available || !process.env.K6_BROWSER_EXECUTABLE_PATH,
 }, async (t) => {
   const port = await listen(t, fixture());
-  const { report } = await run(t, 'examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, { once: true });
+  const { report } = await run(t, 'k6/examples/commerce.json', { BASE_URL: 'http://127.0.0.1:' + port }, { once: true });
   assert.equal(report.metrics.perf_transaction_successes.count, 2);
   assert.ok(report.metrics.browser_web_vital_lcp || report.metrics.browser_http_req_duration);
 });
@@ -435,7 +435,7 @@ test('round-trips MQTT telemetry through the extension adapter', {
   skip: !k6Available || !process.env.PERF_TEST_MQTT,
 }, async (t) => {
   const port = await listen(t, mqttFixture());
-  const { report } = await run(t, 'examples/mqtt.json', { MQTT_BROKER: 'mqtt://127.0.0.1:' + port });
+  const { report } = await run(t, 'k6/examples/mqtt.json', { MQTT_BROKER: 'mqtt://127.0.0.1:' + port });
   assert.equal(report.metrics.perf_transaction_successes.count, 1);
   assert.ok(report.metrics.perf_sample_delivery_ms.max >= 0);
 });
@@ -445,11 +445,11 @@ test('CLI runs a case, persists a report and compares it', { skip: !k6Available 
   const directory = await temp(t);
   const script = join(directory, 'script.js');
   const report = join(directory, 'report.json');
-  await exec(process.execPath, ['src/cli.js', 'run', 'examples/commerce.json', '--scenario', 'checkout',
+  await exec(process.execPath, ['k6/src/cli.js', 'run', 'k6/examples/commerce.json', '--scenario', 'checkout',
     '--once', '--out', script, '--report', report], {
     env: { ...process.env, BASE_URL: 'http://127.0.0.1:' + port },
   });
-  const result = await exec(process.execPath, ['src/cli.js', 'compare', report, report]);
+  const result = await exec(process.execPath, ['k6/src/cli.js', 'compare', report, report]);
   assert.equal(JSON.parse(result.stdout).passed, true);
 });
 
@@ -474,12 +474,12 @@ test('comparison fails regressions and missing metrics', () => {
 
 test('rejects an unknown scenario before emitting script', async (t) => {
   const directory = await temp(t);
-  await assert.rejects(generate(resolve('examples/commerce.json'), join(directory, 'out.js'),
+  await assert.rejects(generate(resolve('k6/examples/commerce.json'), join(directory, 'out.js'),
     { scenario: 'missing' }), /Unknown scenario/);
 });
 
 test('builds a well-formed PDF run report with escaped text and multiple pages', async () => {
-  const { buildReportPdf } = await import('../web/report-pdf.js');
+  const { buildReportPdf } = await import('../../web/frontend/report-pdf.js');
   const checks = Array.from({ length: 60 }, (_, i) => ({ name: 'step (' + i + ') \\ succeeded → ok', passes: i % 7 ? 5 : 0, fails: i % 7 ? 0 : 2 }));
   const result = {
     status: 'failed', profile: 'load', method: 'GET', target: 'http://127.0.0.1:4173/' + 'x'.repeat(200),

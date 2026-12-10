@@ -60,7 +60,7 @@ const app = createServer(async (req, res) => {
   if (req.method === 'GET' && assets.has(path)) {
     const [name, type] = assets.get(path);
     let content;
-    try { content = await readFile(new URL('../web/' + name, import.meta.url)); }
+    try { content = await readFile(new URL('../frontend/' + name, import.meta.url)); }
     catch { return reply(res, 500, { message: 'Dashboard asset could not be loaded.' }); }
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     return res.end(content);
