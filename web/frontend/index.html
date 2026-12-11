@@ -271,6 +271,24 @@
         </div>
       </div>
     </dialog>
+    <dialog class="request-drawer" id="collection-issue-details" aria-labelledby="collection-issue-title" closedby="any">
+      <div class="request-drawer-head">
+        <h2 id="collection-issue-title">Failure details</h2>
+        <button class="secondary request-drawer-close" id="close-collection-issue" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+          Close
+        </button>
+      </div>
+      <div class="collection-issue-panel">
+        <label for="collection-issue-list">Error messages</label>
+        <ul id="collection-issue-list" class="collection-issue-list"></ul>
+      </div>
+      <div class="request-drawer-footer">
+        <button class="text-button" id="done-collection-issue" type="button">Done</button>
+      </div>
+    </dialog>
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
     <aside class="drawer" id="report-drawer" aria-labelledby="report-drawer-title" aria-hidden="true" hidden>
       <div class="drawer-head">

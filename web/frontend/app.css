@@ -757,10 +757,29 @@ body.prompt-open { overflow: hidden; }
 .collection-table :is(code, small) { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
 .collection-use { margin-top: 4px; }
 #collection-target { overflow-wrap: anywhere; }
-.collection-table details { margin-top: 5px; }
-.collection-table summary { cursor: pointer; }
-.collection-table ul { margin: 6px 0 0; padding-left: 16px; overflow-wrap: anywhere; }
+.collection-issue-trigger { margin-top: 6px; display: inline-flex; align-items: center; min-height: 0; padding: 2px 0; }
+.collection-issue-panel { display: grid; gap: 8px; }
+.collection-issue-panel > label { margin: 0; }
+.collection-issue-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collection-issue-list .field-error {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .collection-body .field-error { white-space: pre-line; }
+#close-collection-issue {
+  border-color: #d23b52;
+  background: #d23b52;
+  color: #fff;
+  font-size: 14px;
+}
+#close-collection-issue:hover:not(:disabled) { background: #b82e43; border-color: #b82e43; }
 .route-label { display: none; }
 .route-row > dialog:not([open]) { display: none; }
 

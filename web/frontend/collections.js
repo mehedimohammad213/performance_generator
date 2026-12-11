@@ -29,9 +29,31 @@ let runStatus;
 let previewRevision = 0;
 let targetId;
 
+const issueDetails = byId('collection-issue-details');
+const issueTitle = byId('collection-issue-title');
+const issueList = byId('collection-issue-list');
+
 byId('open-collection').addEventListener('click', () => drawer.showModal());
 byId('close-collection').addEventListener('click', () => drawer.close());
 if (['#collection-drawer', '#collection-card'].includes(location.hash)) drawer.showModal();
+
+function closeIssueDetails() {
+  if (issueDetails.open) issueDetails.close();
+}
+
+byId('close-collection-issue').addEventListener('click', closeIssueDetails);
+byId('done-collection-issue').addEventListener('click', closeIssueDetails);
+drawer.addEventListener('close', closeIssueDetails);
+
+function showIssueDetails(request, issues) {
+  issueTitle.textContent = request.method + ' ' + request.name;
+  issueList.replaceChildren(...issues.map((issue) => {
+    const item = element('li', issue);
+    item.className = 'field-error';
+    return item;
+  }));
+  if (!issueDetails.open) issueDetails.showModal();
+}
 
 function showError(message = '') {
   const output = byId('collection-error');
@@ -156,11 +178,17 @@ function updateResults() {
       cells.result.append(element('small', row.executions + ' executions · latest HTTP status'));
     }
     if (row?.issues.length) {
-      const details = element('details');
-      const list = element('ul');
-      list.append(...row.issues.map((issue) => element('li', issue)));
-      details.append(element('summary', 'View details'), list);
-      cells.result.append(details);
+      const request = requests.find((item) => item.id === id);
+      const open = element('button', 'View details');
+      open.type = 'button';
+      open.className = 'request-drawer-trigger collection-issue-trigger';
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.setAttribute('aria-controls', 'collection-issue-details');
+      open.addEventListener('click', () => showIssueDetails(
+        request ?? { method: '', name: 'Request' },
+        row.issues,
+      ));
+      cells.result.append(open);
     }
   }
 }
