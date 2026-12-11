@@ -427,7 +427,7 @@ canvas { display: block; width: 100%; height: 100%; }
   z-index: 50;
   display: flex;
   flex-direction: column;
-  width: min(440px, 100vw);
+  width: min(680px, 100vw);
   height: 100vh;
   height: 100dvh;
   background: #fff;
@@ -715,7 +715,8 @@ body.prompt-open { overflow: hidden; }
   .form-body { gap: 10px; }
   .routes, .workload { padding: 10px; }
 }
-.collection-drawer { width: min(680px, 100vw); }
+.collection-drawer,
+.modal-drawer { width: min(680px, 100vw); }
 .collection-body > .help { margin-top: 14px; }
 .collection-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px; }
 .collection-files input { padding: 7px; }

@@ -1,4 +1,4 @@
-import { buildReportPdf, checkOutcome, checkReason, collectChecks } from '/report-pdf.js';
+import { buildReportPdf } from '/report-pdf.js';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('test-form');
@@ -747,8 +747,6 @@ function renderReport() {
   }
   const report = result.report;
   const metrics = report.metrics ?? {};
-  const checks = collectChecks(report.checks);
-  const failures = Array.isArray(report.thresholdFailures) ? report.thresholdFailures : [];
   const statusLabel = result.status === 'passed' ? 'Passed' : result.status === 'failed' ? 'Failed' : 'Run error';
 
   const overview = document.createElement('div');
@@ -784,37 +782,6 @@ function renderReport() {
       list.append(reportRow(item.method + ' ' + item.name, { label: 'Skipped', tone: 'idle' }, item.reason));
     }
     content.append(section('Skipped requests', [list]));
-  }
-
-  if (failures.length) {
-    const list = document.createElement('div');
-    list.className = 'report-list';
-    for (const item of failures) {
-      list.append(reportRow(item, { label: 'Fail', tone: 'failed' },
-        'Threshold breached: ' + item));
-    }
-    content.append(section('Threshold failures', [list]));
-  } else {
-    const note = document.createElement('p');
-    note.className = 'report-note';
-    note.textContent = 'No threshold failures recorded.';
-    content.append(section('Threshold failures', [note]));
-  }
-
-  if (checks.length) {
-    const list = document.createElement('div');
-    list.className = 'report-list';
-    for (const check of checks) {
-      const name = check.name || check.path || 'Unnamed check';
-      const outcome = checkOutcome(check);
-      list.append(reportRow(name, outcome, checkReason(name, outcome)));
-    }
-    content.append(section('Step checks', [list]));
-  } else {
-    const note = document.createElement('p');
-    note.className = 'report-note';
-    note.textContent = 'No step checks were recorded for this run.';
-    content.append(section('Step checks', [note]));
   }
 
   const keyMetrics = document.createElement('div');
