@@ -65,6 +65,12 @@ function applyAuth(auth, headers, url, resolve) {
   }
 }
 
+function formDataFilePath(entry) {
+  const source = entry.src;
+  if (Array.isArray(source)) return source.find((path) => path) ?? '';
+  return typeof source === 'string' ? source : '';
+}
+
 function requestBody(body, headers, resolve) {
   if (!body?.mode || body.disabled) return undefined;
   if (body.mode === 'raw') {
@@ -79,7 +85,26 @@ function requestBody(body, headers, resolve) {
       .map(({ key, value }) => [resolve(key), resolve(value ?? '')]);
     return new URLSearchParams(params).toString();
   }
-  throw new Error('k6 can transfer raw and URL-encoded bodies. This request uses ' + body.mode + '.');
+  if (body.mode === 'formdata') {
+    const entries = body.formdata.all().filter((entry) => !entry.disabled);
+    const fields = {};
+    for (const entry of entries) {
+      const key = resolve(entry.key);
+      if (entry.type === 'file') {
+        if (formDataFilePath(entry)) {
+          throw new Error('k6 can transfer form-data text fields. Run file uploads with Newman, or use a CLI case upload step.');
+        }
+        continue;
+      }
+      fields[key] = resolve(entry.value ?? '');
+    }
+    if (!Object.keys(fields).length) {
+      throw new Error('This form-data request has no text fields to send. File uploads are not transferred into k6 from Postman.');
+    }
+    headers.delete('content-type');
+    return fields;
+  }
+  throw new Error('k6 can transfer raw, URL-encoded, and form-data text bodies. This request uses ' + body.mode + '.');
 }
 
 export function collectionForK6({ collection, environment, requestIds } = {}) {
@@ -95,7 +120,9 @@ export function collectionForK6({ collection, environment, requestIds } = {}) {
     if (/{{.*?}}/.test(result)) throw new Error('Resolve the request variables in the Postman environment first.');
     return result;
   };
-  const selected = entries.filter(({ row }) => ids.has(row.id)).map(({ item, row, auth }) => {
+  const selected = [];
+  const skipped = [];
+  for (const { item, row, auth } of entries.filter(({ row }) => ids.has(row.id))) {
     try {
       const { request, url } = resolveRequest(item, scopes);
       if (!url) throw new Error('Provide a resolved HTTP or HTTPS URL.');
@@ -105,15 +132,21 @@ export function collectionForK6({ collection, environment, requestIds } = {}) {
       }
       applyAuth(auth, headers, url, resolve);
       const body = requestBody(request.body, headers, resolve);
-      return {
+      selected.push({
         method: row.method, name: row.name, path: url.pathname, url: url.href,
         headers: Object.fromEntries(headers.values()), body,
-      };
+      });
     } catch (error) {
-      throw new Error(row.method + ' ' + row.name + '. ' + error.message);
+      skipped.push({
+        id: row.id, method: row.method, name: row.name,
+        reason: row.method + ' ' + row.name + '. ' + error.message,
+      });
     }
-  });
-  return { title: collection.info.name || 'Postman collection', selected };
+  }
+  if (!selected.length) {
+    throw new Error(skipped.map(({ reason }) => reason).join('\n') || 'Choose one or more requests from this collection.');
+  }
+  return { title: collection.info.name || 'Postman collection', selected, skipped };
 }
 
 export function planCollection(collection) {

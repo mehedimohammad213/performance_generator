@@ -12,6 +12,7 @@ import { fixture, grpcFixture } from '../examples/local-server.js';
 import { compare } from '../src/compare.js';
 import { generate } from '../src/generator.js';
 import { profiles } from '../src/profiles.js';
+import { collectionForK6 } from '../../web/backend/collection-plan.js';
 import { mqttFixture } from './mqtt-fixture.js';
 
 const exec = promisify(execFile);
@@ -510,4 +511,55 @@ test('builds a well-formed PDF run report with escaped text and multiple pages',
     status: 'passed', report: { ...result.report, checks: {}, thresholdFailures: [], metrics: {} } },
   { users: 1, p95: 500, errorRate: 1, status: 200 });
   assert.match(Buffer.from(empty).toString('latin1'), /PASSED/);
+});
+
+test('collectionForK6 transfers form-data text fields and rejects file-only bodies', () => {
+  const collection = {
+    info: { name: 'Form data', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+    item: [
+      {
+        name: 'Patch profile',
+        request: {
+          method: 'PATCH',
+          header: [{ key: 'Authorization', value: 'Bearer token' }],
+          body: {
+            mode: 'formdata',
+            formdata: [
+              { key: 'name', value: 'Updated', type: 'text' },
+              { key: 'image', type: 'file', src: [] },
+            ],
+          },
+          url: 'https://api.example.com/users/me',
+        },
+      },
+      {
+        name: 'Image only',
+        request: {
+          method: 'PATCH',
+          body: { mode: 'formdata', formdata: [{ key: 'image', type: 'file', src: [] }] },
+          url: 'https://api.example.com/users/me',
+        },
+      },
+      {
+        name: 'Attached file',
+        request: {
+          method: 'POST',
+          body: { mode: 'formdata', formdata: [{ key: 'image', type: 'file', src: '/tmp/photo.png' }] },
+          url: 'https://api.example.com/photos',
+        },
+      },
+    ],
+  };
+  const transferred = collectionForK6({ collection, requestIds: ['0'] });
+  assert.deepEqual(transferred.selected[0].body, { name: 'Updated' });
+  assert.equal(transferred.selected[0].headers.Authorization, 'Bearer token');
+  assert.equal(transferred.selected[0].headers['Content-Type'], undefined);
+  assert.deepEqual(transferred.skipped, []);
+  assert.throws(() => collectionForK6({ collection, requestIds: ['1'] }), /no text fields/);
+  assert.throws(() => collectionForK6({ collection, requestIds: ['2'] }), /file uploads/i);
+  const mixed = collectionForK6({ collection, requestIds: ['0', '1', '2'] });
+  assert.equal(mixed.selected.length, 1);
+  assert.equal(mixed.skipped.length, 2);
+  assert.match(mixed.skipped[0].reason, /Image only/);
+  assert.match(mixed.skipped[1].reason, /Attached file/);
 });

@@ -1,0 +1,4251 @@
+{
+  "info": {
+    "_postman_id": "8b2f27a4-0b15-4f80-bf94-9d7e9e5dc001",
+    "name": "KTO Backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "kto-backend-raw-sql"
+  },
+  "item": [
+    {
+      "name": "Auth & Users",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\",\n  \"password\": \"Secret123\",\n  \"name\": \"Demo User\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const accessToken = body?.data?.accessToken || body?.accessToken;",
+                  "if (accessToken) {",
+                  "  pm.environment.set('access_token', accessToken);",
+                  "}",
+                  "pm.test('Access token saved', function () {",
+                  "  pm.expect(pm.environment.get('access_token')).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/verify-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "verify-otp"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get Profile returned 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Profile payload is successful', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('object');",
+                  "});",
+                  "pm.test('Profile email matches environment', function () {",
+                  "  const expected = pm.environment.get('email');",
+                  "  if (expected) pm.expect(body.data.email).to.eql(expected);",
+                  "  else pm.expect(body.data.email).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get My Access (Role + Permissions + Entitlements)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/access",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "access"
+              ]
+            },
+            "description": "Returns current user's role, permissions, and subscription entitlements in one response."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Demo\",\n  \"phoneNumber\": \"+123456789\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Profile with Image Upload",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Updated Demo",
+                  "type": "text",
+                  "description": "User's full name"
+                },
+                {
+                  "key": "phoneNumber",
+                  "value": "+123456789",
+                  "type": "text",
+                  "description": "Phone number (3-20 characters)"
+                },
+                {
+                  "key": "familyName",
+                  "value": "Smith Family",
+                  "type": "text",
+                  "description": "Family name"
+                },
+                {
+                  "key": "familyId",
+                  "value": "FAM123",
+                  "type": "text",
+                  "description": "Family ID (3-50 characters)"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "description": "Profile image (JPEG, PNG, GIF, or WebP, max 5MB)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "Update profile with image upload and other fields. Select an image file in the 'image' field. You can include any combination of: name, phoneNumber, familyName, familyId. All fields are optional except that at least one field (including image) must be provided."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Profile - Image Only",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "description": "Profile image (JPEG, PNG, GIF, or WebP, max 5MB)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "Update only the profile image. Select an image file (JPEG, PNG, GIF, or WebP, max 5MB). This is useful when you only want to change the profile picture without updating other fields."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Profile with Image URL",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Demo\",\n  \"phoneNumber\": \"+123456789\",\n  \"image\": \"https://example.com/profile-image.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "Update profile with image URL (instead of file upload). Provide a valid image URL in the 'image' field. This is useful when the image is already hosted elsewhere."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request Password Reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/password/forgot",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "password",
+                "forgot"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset Password with OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"NewSecret123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/password/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "password",
+                "reset"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create User by Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@example.com\",\n  \"password\": \"Secret123\",\n  \"name\": \"Staff User\",\n  \"phoneNumber\": \"+8801700000000\",\n  \"familyName\": \"Demo Family\",\n  \"familyId\": \"FAM123\",\n  \"role\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Super admin only. role: super_admin | admin | user."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{user_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update User by Admin",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"role\": \"admin\",\n  \"isVerified\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{user_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{user_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Children",
+      "item": [
+        {
+          "name": "Create Child",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"familyId\": \"FAM123\",\n  \"trackId\": \"dev-sample-1\",\n  \"name\": \"Kid One\",\n  \"age\": 8,\n  \"gender\": \"boy\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/children",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Children",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/children?familyId=FAM123",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children"
+              ],
+              "query": [
+                {
+                  "key": "familyId",
+                  "value": "FAM123"
+                }
+              ]
+            },
+            "description": "Retrieve a list of children. Optionally filter by familyId. The response includes detailed information for each child, including location history, activities, alerts, policy, and device status (battery, online status, etc.)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Child by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/children/{{child_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "{{child_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Child",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kid One Updated\",\n  \"age\": 9,\n  \"deviceToken\": \"fcm-token-here\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/children/{{child_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "{{child_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Child",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/children/{{child_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "{{child_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Permissions",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": {\n    \"camera\": true,\n    \"location\": true,\n    \"audio\": false\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/children/{{child_id}}/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "{{child_id}}",
+                "permissions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate App Download QR Code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/children/app-download-qr",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "app-download-qr"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate App Download QR Code Image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/children/app-download-qr/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "children",
+                "app-download-qr",
+                "image"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Devices",
+      "item": [
+        {
+          "name": "Generate Device Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"familyId\": \"FAM123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/devices/generate-code",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "devices",
+                "generate-code"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bind Device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"deviceId\": \"device-123\",\n  \"deviceBrand\": \"Samsung\",\n  \"deviceToken\": \"fcm-token-here\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/devices/bind",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "devices",
+                "bind"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get QR Code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/devices/qr-code/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "devices",
+                "qr-code",
+                "{{track_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Locations",
+      "item": [
+        {
+          "name": "Create Location",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"latitude\": 23.8103,\n  \"longitude\": 90.4125,\n  \"altitude\": 10.5,\n  \"speed\": 5.2,\n  \"accuracy\": 15.0\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "locations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Location History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/locations/dev-sample-1/history?page=1&limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "locations",
+                "dev-sample-1",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Geofences",
+      "item": [
+        {
+          "name": "List Safe Zones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/geofences/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "geofences",
+                "{{track_id}}"
+              ]
+            },
+            "description": "CMS staff only (super_admin or admin). Returns data.zones for the child's trackId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Circle Zone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"name\": \"Home\",\n  \"notes\": \"Safe zone around home\",\n  \"type\": \"circle\",\n  \"centerLat\": 23.8103,\n  \"centerLng\": 90.4125,\n  \"radiusMeters\": 200\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/geofences",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "geofences"
+              ]
+            },
+            "description": "CMS staff only. type must be circle. centerLat, centerLng, and a positive radiusMeters are required for a circle zone."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Polygon Zone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"name\": \"School\",\n  \"notes\": \"Campus boundary\",\n  \"type\": \"polygon\",\n  \"paths\": [\n    { \"lat\": 23.811, \"lng\": 90.411 },\n    { \"lat\": 23.812, \"lng\": 90.414 },\n    { \"lat\": 23.809, \"lng\": 90.415 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/geofences",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "geofences"
+              ]
+            },
+            "description": "CMS staff only. type must be polygon. paths is an array of { lat, lng } points."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Safe Zone",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Home (updated)\",\n  \"notes\": \"Wider radius\",\n  \"type\": \"circle\",\n  \"centerLat\": 23.8103,\n  \"centerLng\": 90.4125,\n  \"radiusMeters\": 350\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/geofences/{{geofence_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "geofences",
+                "{{geofence_id}}"
+              ]
+            },
+            "description": "CMS staff only. Send at least the fields you want to change. Set geofence_id from the create response."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Safe Zone",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/geofences/{{geofence_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "geofences",
+                "{{geofence_id}}"
+              ]
+            },
+            "description": "CMS staff only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Device Status & Tokens",
+      "item": [
+        {
+          "name": "Update Device Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"batteryLevel\": 85,\n  \"isCharging\": false,\n  \"isOnline\": true,\n  \"isAdminActive\": true,\n  \"appVersion\": \"1.0.0\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/device-status/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "device-status",
+                "update"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Device Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/device-status/dev-sample-1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "device-status",
+                "dev-sample-1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Device Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"fcm-token-placeholder\",\n  \"deviceType\": \"android\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/device-tokens/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "device-tokens",
+                "register"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove Device Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"fcm-token-placeholder\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/device-tokens/remove",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "device-tokens",
+                "remove"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "item": [
+        {
+          "name": "Create Alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"type\": \"SOS\",\n  \"message\": \"Child triggered SOS\",\n  \"severity\": \"critical\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/alerts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "alerts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Alerts by Track ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/alerts/dev-sample-1?page=1&limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "alerts",
+                "dev-sample-1"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Alert Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"resolved\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/alerts/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "alerts",
+                "1",
+                "status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Activities (Screen Time)",
+      "item": [
+        {
+          "name": "Create Activity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"appName\": \"YouTube\",\n  \"packageName\": \"com.google.android.youtube\",\n  \"website\": \"youtube.com\",\n  \"keywords\": \"kids, songs\",\n  \"durationMinutes\": 45\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/activities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activities"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Activity Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/activities/dev-sample-1/summary?startDate=2026-01-01&endDate=2026-01-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activities",
+                "dev-sample-1",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-01-31"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Policy & Control",
+      "item": [
+        {
+          "name": "Update Policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"blockedApps\": [\"com.game.toxic\"],\n  \"blockedWebsites\": [\"example.com\", \"https://bad.com/path\"],\n  \"blockedKeywords\": [\"porn\", \"xxx\"],\n  \"isCameraBlocked\": true,\n  \"dailyLimitMinutes\": 120\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/policies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "policies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Policy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/policies/dev-sample-1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "policies",
+                "dev-sample-1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screen Share — Start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"active\": true,\n  \"intervalMs\": 2500\n}"
+            },
+            "description": "Parent sets screen-share state (policy-style). Kid polls GET /screen-share/:trackId. Requires trackId in children table. revision increments each update.",
+            "url": {
+              "raw": "{{base_url}}/screen-share",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Screen Share — Stop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"active\": false\n}"
+            },
+            "description": "Clears active screen sharing for the child device; bumps revision so the kid app stops capture.",
+            "url": {
+              "raw": "{{base_url}}/screen-share",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Screen Share",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/screen-share/dev-sample-1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "dev-sample-1"
+              ]
+            },
+            "description": "Kid-style poll: returns active, intervalMs, revision. Same pattern as GET /policies/:trackId (no auth required)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Request Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"mediaType\": \"screen\",\n  \"intervalMs\": 2500,\n  \"metadata\": { \"reason\": \"Live check-in\" }\n}"
+            },
+            "description": "Parent starts a WebRTC session request. Sets screen_share_state active, returns sessionId. Pusher: family_* channel event `webrtc-session-requested`.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/request",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "request"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Relay Signal (parent offer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"signalType\": \"offer\",\n  \"senderType\": \"parent\",\n  \"target\": \"child\",\n  \"sessionId\": \"{{webrtc_session_id}}\",\n  \"sdp\": \"v=0\\r\\no=- 46117317 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0\\r\\n\"\n}"
+            },
+            "description": "Parent offer relay. Must include sdp + sessionId and is broadcast to track_*, screen_share_*, screen-share-* and family_* channels via `webrtc-signal` + `webrtc_signal`.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/signal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "signal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Relay Signal (child answer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"sessionId\": \"{{webrtc_session_id}}\",\n  \"signalType\": \"answer\",\n  \"senderType\": \"child\",\n  \"target\": \"parent\",\n  \"sdp\": \"v=0\\r\\no=- 46117318 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0\\r\\n\"\n}"
+            },
+            "description": "Child answer relay (no auth required when child is track-bound). Backend validates active session and forwards answer to parent with the same sessionId.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/signal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "signal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Relay Signal (child ICE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"signalType\": \"ice-candidate\",\n  \"senderType\": \"child\",\n  \"target\": \"parent\",\n  \"sessionId\": \"{{webrtc_session_id}}\",\n  \"candidate\": {\n    \"candidate\": \"candidate:1 1 UDP 2122260223 192.168.0.9 54400 typ host\",\n    \"sdpMid\": \"0\",\n    \"sdpMLineIndex\": 0\n  }\n}"
+            },
+            "description": "Child ICE relay (no auth required when child is track-bound). Backend accepts and relays with same sessionId and candidate fields.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/signal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "signal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Stop Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"{{track_id}}\",\n  \"sessionId\": \"{{webrtc_session_id}}\",\n  \"reason\": \"parent-ended\"\n}"
+            },
+            "description": "Ends WebRTC session; sets active false. Pusher: `webrtc-session-stopped`. Parent stop uses auth; child track-bound stop can call without auth.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/stop",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "stop"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Get Session Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Status read for fallback/recovery. Child track-bound reads can call without auth; parent reads may include Bearer token.\n\nExpected `data` shape:\n{\n  \"sessionId\": \"b8f7b22d-8e2e-4a75-8d99-345f7f2d58c5\",\n  \"trackId\": \"{{track_id}}\",\n  \"active\": true,\n  \"intervalMs\": 2500,\n  \"revision\": \"6\",\n  \"mediaType\": \"camera\",\n  \"metadata\": { \"quality\": \"hd\" },\n  \"requestedBy\": 12,\n  \"status\": \"signaling\",\n  \"lastSignalType\": \"offer\",\n  \"lastSignalSenderType\": \"parent\",\n  \"lastSignalTarget\": \"child\",\n  \"reason\": null,\n  \"startedAt\": \"2026-04-26T09:06:30.000Z\",\n  \"stoppedAt\": null,\n  \"updatedAt\": \"2026-04-26T09:07:00.000Z\"\n}",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/status/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "status",
+                "{{track_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WebRTC — Get Latest Offer (fallback)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Fallback endpoint when realtime offer is missed. Child track-bound reads can call without auth. Returns { trackId, sessionId, signalType: \"offer\", sdp, createdAt }.",
+            "url": {
+              "raw": "{{base_url}}/screen-share/webrtc/latest-offer/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screen-share",
+                "webrtc",
+                "latest-offer",
+                "{{track_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Parent Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"LOCK\",\n  \"options\": {\"message\": \"Time to sleep\"}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Sleep Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"SLEEP\",\n  \"options\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Screenshot Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"SCREENSHOT\",\n  \"options\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Capture Camera Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"CAPTURE_CAMERA\",\n  \"options\": {\n    \"cameraType\": \"front\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Request Permission Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"REQUEST_PERMISSION\",\n  \"options\": {\n    \"permission\": \"camera\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Request Location Command",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackId\": \"dev-sample-1\",\n  \"command\": \"REQUEST_LOCATION\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/control/send-command",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "control",
+                "send-command"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Safe Browsing",
+      "item": [
+        {
+          "name": "Check URL (single)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/safe-browsing/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "safe-browsing",
+                "check"
+              ]
+            },
+            "description": "Check a single URL against Google Safe Browsing (malware, phishing, unwanted software). Response: results[].safe (true/false), results[].url, results[].matches (if unsafe)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check URLs (multiple)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"urls\": [\n    \"https://example.com\",\n    \"https://google.com\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/safe-browsing/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "safe-browsing",
+                "check"
+              ]
+            },
+            "description": "Check up to 500 URLs against Google Safe Browsing. Response: results[] with safe, url, and matches (if unsafe) for each URL."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check URL with trackId (parent blocklist)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com\",\n  \"trackId\": \"{{track_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/safe-browsing/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "safe-browsing",
+                "check"
+              ]
+            },
+            "description": "Check URL and apply parent block list for the child. When trackId is set, policy.blockedWebsites is also checked; blockedBy can be 'google' or 'parent'."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check Search Query with trackId (parent keyword blocklist)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"free porn videos\",\n  \"trackId\": \"{{track_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/safe-browsing/check-query",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "safe-browsing",
+                "check-query"
+              ]
+            },
+            "description": "Check a search query/keyword against the parent's blocked keywords for this child (policy.blockedKeywords). Response: safe, query, matchedKeywords[]."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Blocklist (Parent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/safe-browsing/blocklist/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "safe-browsing",
+                "blocklist",
+                "{{track_id}}"
+              ]
+            },
+            "description": "Get the parent block list (blocked websites) for a child. Requires auth. To add/remove blocked sites, use POST /policies with blockedWebsites."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Screenshots",
+      "item": [
+        {
+          "name": "Upload screenshot or screen recording",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "description": "Image (JPEG, PNG, GIF, WebP) or video (MP4, WebM, MOV, 3GP, AVI). Field name must stay `image` even for video.",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "trackId",
+                  "description": "Child device track ID",
+                  "value": "{{track_id}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/screenshots/upload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screenshots",
+                "upload"
+              ]
+            },
+            "description": "Multipart `form-data`: `trackId` (text) + `image` (file).\n\n**Images:** JPEG, PNG, GIF, WebP.\n**Videos:** MP4, WebM, QuickTime/MOV, 3GP, AVI.\n**Max size:** 100MB.\n\n**201 response `data`:** `id`, `track_id`, `image_url` (path under `/uploads/screenshots/`), `media_type` (`image` | `video`), `createdAt`, `updatedAt`.\n\n**Messages:** `Screenshot uploaded successfully` or `Screen recording uploaded successfully`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Screenshots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/screenshots/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "screenshots",
+                "{{track_id}}"
+              ]
+            },
+            "description": "Returns `data`: array of screenshot rows. Each item includes `image_url`, `media_type` (`image` or `video`), `track_id`, timestamps. Prefix `image_url` with your asset base URL for full links."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Screen captures and short screen recordings for a child track. Upload uses the same `image` form field for both file types."
+    },
+    {
+      "name": "Photos",
+      "item": [
+        {
+          "name": "Upload Photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "trackId",
+                  "value": "dev-sample-1",
+                  "type": "text"
+                },
+                {
+                  "key": "cameraType",
+                  "value": "front",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/photos/upload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "photos",
+                "upload"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Photos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/photos/{{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "photos",
+                "{{track_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Send Notification (All)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"System Update\",\n  \"message\": \"We have new features available!\",\n  \"targetAudience\": {\n    \"type\": \"all\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/notifications/send",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "send"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Notification (Family)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Family Alert\",\n  \"message\": \"Check your family activity.\",\n  \"targetAudience\": {\n    \"type\": \"family\",\n    \"value\": \"FAMILY_ID_HERE\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/notifications/send",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "send"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Notification (Child)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hello\",\n  \"message\": \"Message for specific device.\",\n  \"targetAudience\": {\n    \"type\": \"child\",\n    \"value\": \"{{track_id}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/notifications/send",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "send"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notification Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notifications/logs?page=1&limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notification Log by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notifications/logs/{{notification_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "logs",
+                "{{notification_id}}"
+              ]
+            },
+            "description": "Authenticated. Set notification_id from a log row."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Debug Target Audience",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notifications/debug-target?type=child&value={{track_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "debug-target"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "child",
+                  "description": "all | family | child | children"
+                },
+                {
+                  "key": "value",
+                  "value": "{{track_id}}"
+                }
+              ]
+            },
+            "description": "Authenticated. Resolves who a target audience would reach without sending."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Welcome Message\",\n  \"title\": \"Welcome to KTO!\",\n  \"message\": \"Thanks for installing KTO.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/notifications/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "templates"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Templates",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notifications/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "templates"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Template",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notifications/templates/{{notification_template_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notifications",
+                "templates",
+                "{{notification_template_id}}"
+              ]
+            },
+            "description": "super_admin or admin only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "item": [
+        {
+          "name": "Get My Subscription",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/subscriptions/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "me"
+              ]
+            },
+            "description": "Returns current subscription with `period` and calculated `days`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Entitlements",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/subscriptions/me/entitlements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "me",
+                "entitlements"
+              ]
+            },
+            "description": "Returns effective access with `period` and `days`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start My Free Trial (14 days)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/me/start-trial",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "me",
+                "start-trial"
+              ]
+            },
+            "description": "Starts trial manually. New signups already receive a 14-day trial automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upgrade My Subscription (Stripe Checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"BASIC\",\n  \"period\": \"MONTHLY\",\n  \"successUrl\": \"{{app_success_url}}\",\n  \"cancelUrl\": \"{{app_cancel_url}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/me/upgrade",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "me",
+                "upgrade"
+              ]
+            },
+            "description": "For BASIC/PRO/PREMIUM, creates Stripe checkout session. Open returned `url` to complete payment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: Get User Subscription & Entitlements",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/subscriptions/admin/users/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "admin",
+                "users",
+                "{{user_id}}"
+              ]
+            },
+            "description": "CMS / staff only: roles `super_admin` or `admin`. Returns one object in `data`: `subscription` (nullable) and `entitlements` for the target user. Set collection variable `user_id` to the parent's numeric id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: Get Subscription Plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/subscriptions/admin/plans",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "admin",
+                "plans"
+              ]
+            },
+            "description": "Admin panel: fetch all plans (FREE_TRIAL/BASIC/PRO/PREMIUM with MONTHLY/YEARLY)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: Create/Upsert Plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"PREMIUM\",\n  \"period\": \"YEARLY\",\n  \"days\": 365,\n  \"amount\": 180,\n  \"currency\": \"USD\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/admin/plans",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "admin",
+                "plans"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: Update Plan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"PREMIUM\",\n  \"period\": \"YEARLY\",\n  \"days\": 365,\n  \"amount\": 170,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/admin/plans/{{plan_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "admin",
+                "plans",
+                "{{plan_id}}"
+              ]
+            },
+            "description": "Tier, period and days are editable in update API."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: Delete Plan",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/subscriptions/admin/plans/{{plan_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "admin",
+                "plans",
+                "{{plan_id}}"
+              ]
+            },
+            "description": "Deletes a plan. FREE_TRIAL plan cannot be deleted."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Checkout Session (Stripe)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"BASIC\",\n  \"period\": \"MONTHLY\",\n  \"successUrl\": \"{{app_success_url}}\",\n  \"cancelUrl\": \"{{app_cancel_url}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/checkout-session",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "checkout-session"
+              ]
+            },
+            "description": "Creates a Stripe Checkout Session for subscription purchase. Open the returned `url` in a browser to pay."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook (Stripe) - checkout.session.completed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Stripe-Signature",
+                "value": "{{stripe_signature}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_test_webhook\",\n  \"object\": \"event\",\n  \"type\": \"checkout.session.completed\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"cs_test_123\",\n      \"object\": \"checkout.session\",\n      \"client_reference_id\": \"1\",\n      \"subscription\": \"sub_test_123\",\n      \"customer\": \"cus_test_123\",\n      \"metadata\": {\n        \"userId\": \"1\",\n        \"tier\": \"BASIC\",\n        \"period\": \"MONTHLY\"\n      }\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "webhook"
+              ]
+            },
+            "description": "For real testing, use `stripe listen --forward-to {{base_url}}/subscriptions/webhook` and let Stripe generate the signature + payload. This request is a placeholder example; signature verification will fail unless the signature matches the raw body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mock Activate My Subscription (DEV)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"BASIC\",\n  \"period\": \"MONTHLY\",\n  \"status\": \"ACTIVE\",\n  \"months\": 1\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/subscriptions/me/mock-activate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "subscriptions",
+                "me",
+                "mock-activate"
+              ]
+            },
+            "description": "Dev helper: creates an active subscription in DB without Stripe."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Terms & Conditions",
+      "item": [
+        {
+          "name": "Public: Get Active by Slug",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/public/{{terms_slug}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "public",
+                "{{terms_slug}}"
+              ]
+            },
+            "description": "No auth. Returns the active terms row for the slug (e.g. after CMS publish)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Acceptance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{user_id}},\n  \"trackId\": \"{{track_id}}\",\n  \"termsConditionId\": {{terms_condition_id}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/accept",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "accept"
+              ]
+            },
+            "description": "No auth. Saves acceptance for parent userId, child trackId, and termsConditionId (must be active). Child must belong to that user's family_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Acceptance Records",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/acceptances?limit=500",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "acceptances"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "500",
+                  "description": "Max rows (1–1000, default 500)"
+                }
+              ]
+            },
+            "description": "No auth. Joins parent user, terms document, optional child name; newest first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/terms-conditions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions"
+              ]
+            },
+            "description": "No auth. Returns all terms rows (newest first)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/{{terms_condition_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "{{terms_condition_id}}"
+              ]
+            },
+            "description": "No auth."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"terms-of-service\",\n  \"title\": \"Terms of Service\",\n  \"content\": \"Your terms text here.\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/terms-conditions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions"
+              ]
+            },
+            "description": "No auth. Slug: lowercase letters, numbers, hyphens only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update by ID",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Terms of Service (updated)\",\n  \"content\": \"Updated body.\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/{{terms_condition_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "{{terms_condition_id}}"
+              ]
+            },
+            "description": "No auth. Send at least one of: slug, title, content, isActive."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/terms-conditions/{{terms_condition_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "terms-conditions",
+                "{{terms_condition_id}}"
+              ]
+            },
+            "description": "No auth. Fails if acceptances still reference this row (RESTRICT)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response is successful\", function () {",
+                  "  pm.expect(pm.response.code).to.be.within(200, 399);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000/api/v1"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "child_access_token",
+      "value": ""
+    },
+    {
+      "key": "child_id",
+      "value": "1"
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "plan_id",
+      "value": "1"
+    },
+    {
+      "key": "track_id",
+      "value": "dev-sample-1"
+    },
+    {
+      "key": "geofence_id",
+      "value": "1"
+    },
+    {
+      "key": "notification_id",
+      "value": "1"
+    },
+    {
+      "key": "notification_template_id",
+      "value": "1"
+    },
+    {
+      "key": "terms_slug",
+      "value": "terms-of-service"
+    },
+    {
+      "key": "terms_condition_id",
+      "value": "1"
+    },
+    {
+      "key": "app_success_url",
+      "value": "https://example.com/success"
+    },
+    {
+      "key": "app_cancel_url",
+      "value": "https://example.com/cancel"
+    },
+    {
+      "key": "stripe_signature",
+      "value": ""
+    },
+    {
+      "key": "webrtc_session_id",
+      "value": ""
+    }
+  ]
+}

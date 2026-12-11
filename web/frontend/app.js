@@ -637,8 +637,20 @@ function renderReport() {
     metricLine('Scenarios', (report.scenarios ?? []).join(', ') || '—'),
   );
   if (result.requests) overview.append(metricLine('Collection requests', value(result.requests.length)));
+  if (Array.isArray(result.skipped) && result.skipped.length) {
+    overview.append(metricLine('Skipped requests', value(result.skipped.length)));
+  }
   content.append(section('Overview', [overview]));
   if (Array.isArray(result.virtualUsers)) content.append(virtualUserResults(result.virtualUsers, result));
+
+  if (Array.isArray(result.skipped) && result.skipped.length) {
+    const list = document.createElement('div');
+    list.className = 'report-list';
+    for (const item of result.skipped) {
+      list.append(reportRow(item.method + ' ' + item.name, { label: 'Skipped', tone: 'idle' }, item.reason));
+    }
+    content.append(section('Skipped requests', [list]));
+  }
 
   if (failures.length) {
     const list = document.createElement('div');
@@ -754,6 +766,13 @@ function show(run, settings) {
   );
   const messages = [...(run.requestIssues ?? [])];
   if (run.status === 'error') messages.unshift('k6 did not complete the run. Review the available metrics.');
+  if (Array.isArray(run.skipped) && run.skipped.length) {
+    messages.push(
+      'Skipped ' + run.skipped.length + ' request' + (run.skipped.length === 1 ? '' : 's') +
+      ' that k6 cannot transfer:',
+      ...run.skipped.map(({ reason }) => reason),
+    );
+  }
   if (messages.length) errorMessage(messages.join('\n'));
   renderReport();
   draw();

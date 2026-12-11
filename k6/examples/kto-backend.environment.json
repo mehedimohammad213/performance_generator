@@ -1,0 +1,115 @@
+{
+  "id": "kto-backend-env",
+  "name": "KTO Backend",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "https://api.kto.solutions/api/v1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "child_access_token",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "child_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "plan_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "track_id",
+      "value": "dev-sample-1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "geofence_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "notification_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "notification_template_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "terms_slug",
+      "value": "terms-of-service",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "terms_condition_id",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "app_success_url",
+      "value": "https://example.com/success",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "app_cancel_url",
+      "value": "https://example.com/cancel",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "stripe_signature",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "webrtc_session_id",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

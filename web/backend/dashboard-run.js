@@ -212,13 +212,19 @@ function buildCase(input, useCollection) {
     const methodWeights = input.collectionRun?.methodWeights;
     try {
       collection = collectionForK6(input.collectionRun);
-      if (methodWeights !== undefined) {
-        validateMethodWeights(methodWeights, collection.selected.map(({ method }) => method));
-      }
     } catch (error) {
       throw new InputError(error.message);
     }
-    const { title, selected } = collection;
+    const { title, selected, skipped = [] } = collection;
+    if (methodWeights !== undefined) {
+      try {
+        validateMethodWeights(methodWeights, selected.map(({ method }) => method));
+      } catch (error) {
+        throw new InputError(error.message + (skipped.length
+          ? ' Some selected requests were skipped because k6 cannot transfer them.'
+          : ''));
+      }
+    }
     const usedNames = new Set();
     const steps = selected.map(({ method, name, path, headers, body }, index) => {
       try { parseHeaders(headers); }
@@ -241,7 +247,7 @@ function buildCase(input, useCollection) {
     const requests = selected.map(({ method, name, path, url }, index) => ({
       method, name, path, origin: new URL(url).origin, step: steps[index].name,
     }));
-    return { config, url: title, duration, requests };
+    return { config, url: title, duration, requests, skipped };
   }
   let base;
   try { base = new URL(input.url); } catch { throw new InputError('Enter an absolute HTTP or HTTPS URL.'); }
@@ -406,7 +412,7 @@ function requestIssues(clientErrors, settings, { headers, body }) {
 }
 
 export async function runDashboard(input, { signal, useCollection, binary = process.env.K6_BINARY ?? 'k6' } = {}) {
-  const { config, url, duration, routes, requests } = buildCase(input, useCollection);
+  const { config, url, duration, routes, requests, skipped } = buildCase(input, useCollection);
   const directory = await mkdtemp(join(tmpdir(), 'k6-web-'));
   try {
     const source = join(directory, 'case.json');
@@ -426,7 +432,12 @@ export async function runDashboard(input, { signal, useCollection, binary = proc
     const result = code === 0 ? 'passed' : code === 99 ? 'failed' : 'error';
     const summary = { status: result, report, samples, virtualUsers, profile: input.profile, target: url };
     if (requests) {
-      return { ...summary, method: [...new Set(requests.map(({ method }) => method))].join(', '), requests };
+      return {
+        ...summary,
+        method: [...new Set(requests.map(({ method }) => method))].join(', '),
+        requests,
+        ...(skipped?.length && { skipped }),
+      };
     }
     const issues = routes.flatMap((route) => {
       const statuses = [...(clientErrors.get(route.scenario) ?? [])].sort((a, b) => a - b);
