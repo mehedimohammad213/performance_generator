@@ -142,11 +142,14 @@ function addRoute({ path, weight, method = '', status = '', headers = '', body =
   row.className = 'route-row';
   row.dataset.id = String(id);
   row.innerHTML = `
+    <span class="route-label">Method</span>
     <select data-field="method" aria-label="Route HTTP method">
       <option value="">Default</option>
       ${Object.keys(defaultHttpStatuses).map((name) => `<option>${name}</option>`).join('')}
     </select>
+    <span class="route-label">Path</span>
     <input id="route-path-${id}" data-field="path" type="text" aria-label="Path" required>
+    <span class="route-label">Weight %</span>
     <input id="route-weight-${id}" data-field="weight" type="number" min="1" max="100" aria-label="Weight percent" required>
     <button class="secondary" type="button" data-remove aria-label="Remove route">×</button>
     <button class="request-drawer-trigger route-details" type="button" aria-haspopup="dialog" aria-controls="route-settings-${id}">Request settings</button>
@@ -719,6 +722,11 @@ function threshold(label, outcome) {
   return row;
 }
 
+function revealResults() {
+  if (!window.matchMedia('(max-width: 960px)').matches) return;
+  document.querySelector('.results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function show(run, settings) {
   const metrics = run.report.metrics;
   const requests = metrics.http_reqs;
@@ -884,6 +892,7 @@ form.addEventListener('submit', async (event) => {
   controller = new AbortController();
   const start = performance.now();
   let fieldError;
+  let reveal = false;
   const loaderElapsed = byId('loader-elapsed');
   const elapsed = () => {
     const ms = performance.now() - start;
@@ -911,6 +920,7 @@ form.addEventListener('submit', async (event) => {
     }
     if (!response.ok || !data.report) throw new Error(data.message ?? 'The test did not return a report.');
     show(data, settings);
+    reveal = true;
   } catch (error) {
     if (error.name === 'AbortError') {
       setLoader('canceling');
@@ -919,16 +929,19 @@ form.addEventListener('submit', async (event) => {
       await waitUntilIdle();
       state('Canceled', 'idle');
       emptyPlot('Run canceled', 'Start another test when you’re ready.');
+      reveal = true;
     } else {
       state('Run error', 'failed');
       emptyPlot('No run data', 'Resolve the error and run the test again.');
       errorMessage(error.message);
+      reveal = true;
     }
   } finally {
     clearInterval(ticker);
     controller = undefined;
     setRunning(false);
     if (fieldError) requestFieldError(fieldError.field, fieldError.message);
+    else if (reveal) revealResults();
   }
 });
 
