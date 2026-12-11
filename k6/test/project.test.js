@@ -134,6 +134,8 @@ test('collection runner executes selected methods and requests in collection ord
   assert.equal(run.results[1].failed, 1);
   assert.equal(run.results[1].issues.length, 1);
   assert.match(run.results[1].issues[0], /found.*200.*404/);
+  assert.ok(Number.isFinite(run.results[0].responseTime));
+  assert.ok(Number.isFinite(run.results[0].responseSize));
 });
 
 test('dashboard CLI previews a Postman environment and saves selected assertion results', { timeout: 20000 }, async (t) => {

@@ -139,6 +139,19 @@ function fillTarget(request) {
   byId('collection-target').textContent = 'k6 target set to ' + request.method + ' ' + request.baseUrl + request.route;
 }
 
+function formatDuration(ms) {
+  if (!Number.isFinite(ms)) return '–';
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+}
+
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return '–';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(bytes < 10 * 1024 ? 2 : 1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
 function updateResults() {
   for (const [id, cells] of visibleRows) {
     const row = results.get(id);
@@ -149,11 +162,13 @@ function updateResults() {
     if (cells.key === key) continue;
     cells.key = key;
     cells.http.textContent = row?.httpStatus ?? '–';
+    cells.time.textContent = formatDuration(row?.responseTime);
+    cells.size.textContent = formatSize(row?.responseSize);
     const badge = element('span', state);
     badge.className = 'badge ' + (state === 'Failed' ? 'failed' : state === 'Passed' ? 'passed' : 'idle');
     cells.result.replaceChildren(badge);
     if (row?.executions > 1) {
-      cells.result.append(element('small', row.executions + ' executions · latest HTTP status'));
+      cells.result.append(element('small', row.executions + ' executions · latest response'));
     }
     if (row?.issues.length) {
       const request = requests.find((item) => item.id === id);
@@ -161,9 +176,9 @@ function updateResults() {
       open.type = 'button';
       open.className = 'request-drawer-trigger collection-issue-trigger';
       open.setAttribute('aria-haspopup', 'dialog');
-      open.setAttribute('aria-controls', 'collection-issue-details');
+      open.setAttribute('aria-controls', 'issue-details');
       open.addEventListener('click', () => showIssueDetails(
-        request ?? { method: '', name: 'Request' },
+        request ? request.method + ' ' + request.name : 'Request',
         row.issues,
       ));
       cells.result.append(open);
@@ -200,16 +215,20 @@ function renderRequests() {
       description.append(fill);
     }
     const http = element('td');
+    const time = element('td');
+    time.className = 'collection-metric';
+    const size = element('td');
+    size.className = 'collection-metric';
     const result = element('td');
-    tr.append(selection, element('td', method), description, http, result);
-    visibleRows.set(id, { checkbox, http, result, selectable: methods.length > 0 });
+    tr.append(selection, element('td', method), description, http, time, size, result);
+    visibleRows.set(id, { checkbox, http, time, size, result, selectable: methods.length > 0 });
     return tr;
   });
   tbody.replaceChildren(...rows);
   if (!rows.length) {
     const row = tbody.insertRow();
     const cell = row.insertCell();
-    cell.colSpan = 5;
+    cell.colSpan = 7;
     cell.textContent = 'Select an HTTP method to show its requests.';
   }
   updateSelection();

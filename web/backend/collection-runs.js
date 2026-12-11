@@ -18,7 +18,8 @@ export function startCollectionRun({ collection, environment, methods, requestId
   const selected = selectCollectionRequests(requests, methods, requestIds);
 
   const results = selected.map(({ endpoint, ...row }) => ({
-    ...row, executions: 0, httpStatus: null, passed: 0, failed: 0, issues: [],
+    ...row, executions: 0, httpStatus: null, responseTime: null, responseSize: null,
+    passed: 0, failed: 0, issues: [],
   }));
   const rowsBySelection = new Map(results.map((row) => [row.id, row]));
   const rowsByItem = new Map();
@@ -66,7 +67,13 @@ export function startCollectionRun({ collection, environment, methods, requestId
       }, finish);
       runner.on('request', (_error, event) => {
         const row = rowsByItem.get(event.item?.id);
-        if (row) row.httpStatus = event.response?.code ?? null;
+        if (!row) return;
+        const response = event.response;
+        row.httpStatus = response?.code ?? null;
+        row.responseTime = Number.isFinite(response?.responseTime) ? response.responseTime : null;
+        const size = typeof response?.size === 'function' ? response.size() : null;
+        row.responseSize = Number.isFinite(size?.total) ? size.total
+          : Number.isFinite(response?.responseSize) ? response.responseSize : null;
       });
       runner.on('assertion', (error, event) => {
         const row = rowsByItem.get(event.item?.id);
