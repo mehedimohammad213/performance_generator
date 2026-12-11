@@ -329,22 +329,40 @@ async function readVirtualUsers(stream) {
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   for await (const line of lines) {
     if (!line.startsWith(prefix)) continue;
-    const { vu, scenario, step, status, passed } = JSON.parse(line.slice(prefix.length));
+    const { vu, scenario, step, status, passed, duration, bytes } = JSON.parse(line.slice(prefix.length));
     const user = users.get(vu) ?? { vu, passes: 0, fails: 0, requests: new Map() };
     const key = scenario + '/' + step;
-    const request = user.requests.get(key) ?? { scenario, step, passes: 0, fails: 0, outcomes: new Map() };
+    const request = user.requests.get(key) ?? {
+      scenario, step, passes: 0, fails: 0, outcomes: new Map(),
+      durationTotal: 0, durationCount: 0, bytesTotal: 0, bytesCount: 0,
+    };
     const outcomeKey = status + '/' + passed;
     const outcome = request.outcomes.get(outcomeKey) ?? { status, passed, count: 0 };
     user[passed ? 'passes' : 'fails']++;
     request[passed ? 'passes' : 'fails']++;
     outcome.count++;
+    if (Number.isFinite(duration)) {
+      request.durationTotal += duration;
+      request.durationCount++;
+    }
+    if (Number.isFinite(bytes)) {
+      request.bytesTotal += bytes;
+      request.bytesCount++;
+    }
     request.outcomes.set(outcomeKey, outcome);
     user.requests.set(key, request);
     users.set(vu, user);
   }
   return [...users.values()].sort((a, b) => a.vu - b.vu).map((user) => ({
     ...user,
-    requests: [...user.requests.values()].map((request) => ({ ...request, outcomes: [...request.outcomes.values()] })),
+    requests: [...user.requests.values()].map(({
+      durationTotal, durationCount, bytesTotal, bytesCount, outcomes, ...request
+    }) => ({
+      ...request,
+      responseTime: durationCount ? durationTotal / durationCount : null,
+      responseSize: bytesCount ? Math.round(bytesTotal / bytesCount) : null,
+      outcomes: [...outcomes.values()],
+    })),
   }));
 }
 

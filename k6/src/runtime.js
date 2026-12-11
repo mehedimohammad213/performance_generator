@@ -81,7 +81,13 @@ function httpRequest(step, tags) {
   const ok = step.statuses ? step.statuses.includes(req.status) : req.status >= 200 && req.status < 400;
   const json = typeof req.body === 'string' && (step.parseJson || req.headers['Content-Type']?.includes('json'))
     ? parseJson(req.body) : undefined;
-  const bytes = req.body instanceof ArrayBuffer ? req.body.byteLength : undefined;
+  const contentLength = Number(req.headers['Content-Length'] ?? req.headers['content-length']);
+  const bytes = Number.isFinite(contentLength) ? contentLength
+    : req.body instanceof ArrayBuffer ? req.body.byteLength
+    : ArrayBuffer.isView(req.body) ? req.body.byteLength
+    : typeof req.body === 'string' ? req.body.length
+    : Array.isArray(req.body) ? req.body.length
+    : req.body == null ? 0 : undefined;
   return { ok, status: req.status, headers: req.headers, body: req.body, json, bytes, duration: req.timings.duration };
 }
 
@@ -188,10 +194,14 @@ async function runSteps(steps, context, tags) {
     const started = Date.now();
     let passed = false;
     let status;
+    let duration;
+    let bytes;
     try {
       const step = interpolate(template, context);
       const result = await handlers[step.kind](step, stepTags, context);
       status = result?.status;
+      duration = result?.duration;
+      bytes = result?.bytes;
       passed = check(result, { [step.name + ' succeeded']: (item) => item?.ok === true }, stepTags);
       for (const [index, rule] of (step.expect ?? []).entries()) {
         const matched = check(result, { [step.name + ' assertion ' + (index + 1)]: (item) => matches(item, rule) }, stepTags);
@@ -214,7 +224,11 @@ async function runSteps(steps, context, tags) {
     }
     if (__ENV.PERF_VU_RESULTS === '1' && template.kind === 'http' && context.run.vu !== undefined) {
       const { vu, scenario } = context.run;
-      console.log('PERF_VU_RESULT ' + JSON.stringify({ vu, scenario, step: template.name, status: status ?? null, passed }));
+      console.log('PERF_VU_RESULT ' + JSON.stringify({
+        vu, scenario, step: template.name, status: status ?? null, passed,
+        duration: Number.isFinite(duration) ? duration : null,
+        bytes: Number.isFinite(bytes) ? bytes : null,
+      }));
     }
     if (!passed && !template.continueOnFailure) return false;
     if (!passed) context.failed = true;

@@ -351,6 +351,8 @@ test('dashboard runs all 50 imported requests as one k6 iteration', { skip: !k6A
   assert.equal(result.virtualUsers.length, 1);
   assert.equal(result.virtualUsers[0].passes, 50);
   assert.deepEqual(result.virtualUsers[0].requests.map(({ step }) => step), result.requests.map(({ step }) => step));
+  assert.ok(result.virtualUsers[0].requests.every(({ responseTime, responseSize }) =>
+    Number.isFinite(responseTime) && Number.isFinite(responseSize)));
   assert.deepEqual(calls.map(({ method }) => method), result.requests.map(({ method }) => method));
   assert.ok(calls.every(({ auth }) => auth === 'Bearer demo-token'));
   assert.doesNotMatch(JSON.stringify(result), /demo-token/);

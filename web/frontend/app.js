@@ -556,6 +556,19 @@ function closeIssueDetails() {
 byId('close-issue-details').addEventListener('click', closeIssueDetails);
 byId('done-issue-details').addEventListener('click', closeIssueDetails);
 
+function formatDuration(ms) {
+  if (!Number.isFinite(ms)) return '–';
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+}
+
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return '–';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(bytes < 10 * 1024 ? 2 : 1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
 function reportRow(name, outcome, reason) {
   const row = document.createElement('div');
   row.className = 'report-row';
@@ -595,6 +608,95 @@ function reportRow(name, outcome, reason) {
   return row;
 }
 
+function primaryHttpStatus(outcomes = []) {
+  const failed = [...outcomes].reverse().find((item) => !item.passed);
+  if (failed) return failed.status ?? null;
+  return outcomes.at(-1)?.status ?? null;
+}
+
+function vuRequestTable(user, byStep, byScenario) {
+  const wrap = document.createElement('div');
+  wrap.className = 'collection-table vu-table';
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'VU ' + user.vu + ' request results');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const label of ['Method', 'Request and route', 'HTTP', 'Time', 'Size', 'Result']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    headRow.append(th);
+  }
+  head.append(headRow);
+  const body = document.createElement('tbody');
+  for (const request of user.requests) {
+    const meta = byStep.get(request.step) ?? byScenario.get(request.scenario);
+    const method = meta?.method ?? '–';
+    const name = meta?.name ?? (meta?.path ? meta.path : request.step);
+    const title = method !== '–' ? method + ' ' + name : name;
+    const failed = request.fails > 0;
+    const outcome = failed
+      ? { label: 'Failed', tone: 'failed' }
+      : { label: 'Passed', tone: 'passed' };
+    const messages = failed ? request.outcomes.map(({ status, count }) => {
+      const label = status ? 'HTTP ' + status : 'No HTTP response';
+      return label + ' × ' + count;
+    }) : [];
+
+    const tr = document.createElement('tr');
+    const description = document.createElement('td');
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    description.append(strong);
+    if (meta?.path) {
+      const route = document.createElement('code');
+      route.textContent = meta.path;
+      description.append(route);
+    }
+    if (meta?.origin) {
+      const origin = document.createElement('small');
+      origin.textContent = meta.origin;
+      description.append(origin);
+    }
+
+    const http = document.createElement('td');
+    http.textContent = primaryHttpStatus(request.outcomes) ?? '–';
+    const time = document.createElement('td');
+    time.className = 'collection-metric';
+    time.textContent = formatDuration(request.responseTime);
+    const size = document.createElement('td');
+    size.className = 'collection-metric';
+    size.textContent = formatSize(request.responseSize);
+    const result = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + outcome.tone;
+    badge.textContent = outcome.label;
+    result.append(badge);
+    if (request.passes + request.fails > 1) {
+      const counts = document.createElement('small');
+      counts.textContent = request.passes + ' pass · ' + request.fails + ' fail';
+      result.append(counts);
+    }
+    if (messages.length) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'request-drawer-trigger collection-issue-trigger';
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.setAttribute('aria-controls', 'issue-details');
+      open.textContent = 'View details';
+      open.addEventListener('click', () => showIssueDetails(title, messages));
+      result.append(open);
+    }
+    const methodCell = document.createElement('td');
+    methodCell.textContent = method;
+    tr.append(methodCell, description, http, time, size, result);
+    body.append(tr);
+  }
+  table.append(head, body);
+  wrap.append(table);
+  return wrap;
+}
+
 function section(title, nodes) {
   const block = document.createElement('section');
   block.className = 'report-section';
@@ -605,8 +707,8 @@ function section(title, nodes) {
 }
 
 function virtualUserResults(users, { requests, routes }) {
-  const requestLabels = new Map((requests ?? []).map(({ step, method, name }) => [step, method + ' ' + name]));
-  const routeLabels = new Map((routes ?? []).map(({ scenario, method, path }) => [scenario, method ? method + ' ' + path : path]));
+  const byStep = new Map((requests ?? []).map((item) => [item.step, item]));
+  const byScenario = new Map((routes ?? []).map((item) => [item.scenario, item]));
   const list = document.createElement('div');
   list.className = 'vu-results';
   const ordered = [...users].sort((a, b) => Number(b.fails > 0) - Number(a.fails > 0) || a.vu - b.vu);
@@ -617,24 +719,7 @@ function virtualUserResults(users, { requests, routes }) {
     details.append(summary);
     details.addEventListener('toggle', () => {
       if (!details.open || details.childElementCount > 1) return;
-      const requestsList = document.createElement('div');
-      requestsList.className = 'report-list';
-      for (const request of user.requests) {
-        const name = requestLabels.get(request.step) ?? routeLabels.get(request.scenario) ?? request.step;
-        const details = request.outcomes.map(({ status, count }) => {
-          const label = status ? `HTTP ${status}` : 'No HTTP response';
-          return `${label} × ${count}`;
-        });
-        const outcome = request.fails
-          ? { label: 'Failed', tone: 'failed' }
-          : { label: 'Passed', tone: 'passed' };
-        requestsList.append(reportRow(
-          name,
-          { ...outcome, passes: request.passes, fails: request.fails },
-          outcome.tone === 'failed' ? details : undefined,
-        ));
-      }
-      details.append(requestsList);
+      details.append(vuRequestTable(user, byStep, byScenario));
     });
     list.append(details);
   }
