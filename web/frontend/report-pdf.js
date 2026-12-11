@@ -396,15 +396,31 @@ export function buildReportPdf(result, settings, now = new Date()) {
 
   doc.heading('Key results');
   const throughput = metrics.http_reqs;
+  const duration = metrics.http_req_duration ?? {};
+  const resources = result.resources;
   doc.cards([
     { label: 'REQUESTS', value: formatNumber(throughput?.count), note: 'Total sent' },
-    { label: 'REQUEST RATE', value: formatNumber(throughput?.rate), note: 'requests per second' },
-    { label: 'P95 LATENCY', value: formatNumber(metrics.http_req_duration?.['p(95)'], ' ms'), note: 'HTTP request duration' },
+    { label: 'AVG RESPONSE', value: formatNumber(duration.avg, ' ms'), note: 'Mean request time' },
+    { label: 'P95 LATENCY', value: formatNumber(duration['p(95)'], ' ms'), note: 'HTTP request duration' },
     {
       label: 'FAILURE RATE',
       value: Number.isFinite(metrics.perf_transaction_failed?.rate)
         ? formatNumber(metrics.perf_transaction_failed.rate * 100, '%') : '-',
       note: 'Failed transactions',
+    },
+    {
+      label: 'CPU PEAK',
+      value: Number.isFinite(resources?.cpuPercent) ? formatNumber(resources.cpuPercent, '%') : '-',
+      note: Number.isFinite(resources?.cpuAveragePercent)
+        ? 'avg ' + formatNumber(resources.cpuAveragePercent, '%')
+        : 'Host during run',
+    },
+    {
+      label: 'MEMORY',
+      value: formatBytes(resources?.memoryUsedBytes),
+      note: Number.isFinite(resources?.runnerMemoryBytes)
+        ? 'runner ' + formatBytes(resources.runnerMemoryBytes)
+        : 'Host used during run',
     },
   ]);
 
@@ -486,6 +502,11 @@ export function buildReportPdf(result, settings, now = new Date()) {
         ? formatNumber(metrics.perf_step_failed.rate * 100, '%') : '-'],
       ['Data received', formatBytes(metrics.data_received?.count)],
       ['Data sent', formatBytes(metrics.data_sent?.count)],
+      ['CPU peak', Number.isFinite(resources?.cpuPercent) ? formatNumber(resources.cpuPercent, '%') : '-'],
+      ['CPU average', Number.isFinite(resources?.cpuAveragePercent) ? formatNumber(resources.cpuAveragePercent, '%') : '-'],
+      ['Host memory used', formatBytes(resources?.memoryUsedBytes)],
+      ['Host memory total', formatBytes(resources?.memoryTotalBytes)],
+      ['Runner memory', formatBytes(resources?.runnerMemoryBytes)],
     ],
   );
 

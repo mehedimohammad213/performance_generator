@@ -532,6 +532,30 @@ function metricLine(label, text) {
   return row;
 }
 
+const issueDetails = byId('issue-details');
+const issueTitle = byId('issue-details-title');
+const issueList = byId('issue-details-list');
+
+export function showIssueDetails(title, issues) {
+  const messages = (Array.isArray(issues) ? issues : [issues]).filter(Boolean);
+  if (!messages.length) return;
+  issueTitle.textContent = title || 'Failure details';
+  issueList.replaceChildren(...messages.map((issue) => {
+    const item = document.createElement('li');
+    item.className = 'field-error';
+    item.textContent = issue;
+    return item;
+  }));
+  if (!issueDetails.open) issueDetails.showModal();
+}
+
+function closeIssueDetails() {
+  if (issueDetails.open) issueDetails.close();
+}
+
+byId('close-issue-details').addEventListener('click', closeIssueDetails);
+byId('done-issue-details').addEventListener('click', closeIssueDetails);
+
 function reportRow(name, outcome, reason) {
   const row = document.createElement('div');
   row.className = 'report-row';
@@ -551,10 +575,22 @@ function reportRow(name, outcome, reason) {
   badge.textContent = outcome.label;
   row.append(main, badge);
   if (reason) {
-    const detail = document.createElement('div');
-    detail.className = 'reason';
-    detail.textContent = reason;
-    row.append(detail);
+    const messages = Array.isArray(reason) ? reason : [reason];
+    if (outcome.tone === 'failed' || outcome.tone === 'idle') {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'request-drawer-trigger collection-issue-trigger';
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.setAttribute('aria-controls', 'issue-details');
+      open.textContent = 'View details';
+      open.addEventListener('click', () => showIssueDetails(name, messages));
+      row.append(open);
+    } else {
+      const detail = document.createElement('div');
+      detail.className = 'reason';
+      detail.textContent = messages.join('\n');
+      row.append(detail);
+    }
   }
   return row;
 }
@@ -585,14 +621,18 @@ function virtualUserResults(users, { requests, routes }) {
       requestsList.className = 'report-list';
       for (const request of user.requests) {
         const name = requestLabels.get(request.step) ?? routeLabels.get(request.scenario) ?? request.step;
-        const statuses = request.outcomes.map(({ status, count }) => {
+        const details = request.outcomes.map(({ status, count }) => {
           const label = status ? `HTTP ${status}` : 'No HTTP response';
           return `${label} × ${count}`;
-        }).join(' · ');
+        });
         const outcome = request.fails
           ? { label: 'Failed', tone: 'failed' }
           : { label: 'Passed', tone: 'passed' };
-        requestsList.append(reportRow(name + ' · ' + statuses, { ...outcome, passes: request.passes, fails: request.fails }));
+        requestsList.append(reportRow(
+          name,
+          { ...outcome, passes: request.passes, fails: request.fails },
+          outcome.tone === 'failed' ? details : undefined,
+        ));
       }
       details.append(requestsList);
     });
@@ -642,6 +682,15 @@ function renderReport() {
   }
   content.append(section('Overview', [overview]));
   if (Array.isArray(result.virtualUsers)) content.append(virtualUserResults(result.virtualUsers, result));
+
+  if (Array.isArray(result.requestIssues) && result.requestIssues.length) {
+    const list = document.createElement('div');
+    list.className = 'report-list';
+    for (const issue of result.requestIssues) {
+      list.append(reportRow(issue, { label: 'Failed', tone: 'failed' }, issue));
+    }
+    content.append(section('Request failures', [list]));
+  }
 
   if (Array.isArray(result.skipped) && result.skipped.length) {
     const list = document.createElement('div');
@@ -701,6 +750,7 @@ function renderReport() {
 function setDrawer(open) {
   const drawer = byId('report-drawer');
   const backdrop = byId('drawer-backdrop');
+  if (!open) closeIssueDetails();
   drawer.hidden = false;
   backdrop.hidden = false;
   requestAnimationFrame(() => {

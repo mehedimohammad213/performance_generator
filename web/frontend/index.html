@@ -271,10 +271,10 @@
         </div>
       </div>
     </dialog>
-    <dialog class="request-drawer" id="collection-issue-details" aria-labelledby="collection-issue-title" closedby="any">
+    <dialog class="request-drawer" id="issue-details" aria-labelledby="issue-details-title" closedby="any">
       <div class="request-drawer-head">
-        <h2 id="collection-issue-title">Failure details</h2>
-        <button class="secondary request-drawer-close" id="close-collection-issue" type="button">
+        <h2 id="issue-details-title">Failure details</h2>
+        <button class="secondary request-drawer-close" id="close-issue-details" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
             <path d="m6 6 12 12M18 6 6 18" />
           </svg>
@@ -282,11 +282,11 @@
         </button>
       </div>
       <div class="collection-issue-panel">
-        <label for="collection-issue-list">Error messages</label>
-        <ul id="collection-issue-list" class="collection-issue-list"></ul>
+        <label id="issue-details-label">Error messages</label>
+        <ul id="issue-details-list" class="collection-issue-list" aria-labelledby="issue-details-label"></ul>
       </div>
       <div class="request-drawer-footer">
-        <button class="text-button" id="done-collection-issue" type="button">Done</button>
+        <button class="text-button" id="done-issue-details" type="button">Done</button>
       </div>
     </dialog>
     <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>

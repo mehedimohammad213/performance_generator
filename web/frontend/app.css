@@ -773,13 +773,14 @@ body.prompt-open { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .collection-body .field-error { white-space: pre-line; }
-#close-collection-issue {
+#close-issue-details {
   border-color: #d23b52;
   background: #d23b52;
   color: #fff;
   font-size: 14px;
 }
-#close-collection-issue:hover:not(:disabled) { background: #b82e43; border-color: #b82e43; }
+#close-issue-details:hover:not(:disabled) { background: #b82e43; border-color: #b82e43; }
+.report-row .collection-issue-trigger { margin-top: 4px; }
 .route-label { display: none; }
 .route-row > dialog:not([open]) { display: none; }
 

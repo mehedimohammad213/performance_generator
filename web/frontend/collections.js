@@ -1,4 +1,4 @@
-import { allocate, canSetCollectionTarget, formatMethodMix, setCollectionLoad, setCollectionTarget } from './app.js';
+import { allocate, canSetCollectionTarget, formatMethodMix, setCollectionLoad, setCollectionTarget, showIssueDetails } from './app.js';
 
 const byId = (id) => document.getElementById(id);
 const file = byId('collection-file');
@@ -29,31 +29,9 @@ let runStatus;
 let previewRevision = 0;
 let targetId;
 
-const issueDetails = byId('collection-issue-details');
-const issueTitle = byId('collection-issue-title');
-const issueList = byId('collection-issue-list');
-
 byId('open-collection').addEventListener('click', () => drawer.showModal());
 byId('close-collection').addEventListener('click', () => drawer.close());
 if (['#collection-drawer', '#collection-card'].includes(location.hash)) drawer.showModal();
-
-function closeIssueDetails() {
-  if (issueDetails.open) issueDetails.close();
-}
-
-byId('close-collection-issue').addEventListener('click', closeIssueDetails);
-byId('done-collection-issue').addEventListener('click', closeIssueDetails);
-drawer.addEventListener('close', closeIssueDetails);
-
-function showIssueDetails(request, issues) {
-  issueTitle.textContent = request.method + ' ' + request.name;
-  issueList.replaceChildren(...issues.map((issue) => {
-    const item = element('li', issue);
-    item.className = 'field-error';
-    return item;
-  }));
-  if (!issueDetails.open) issueDetails.showModal();
-}
 
 function showError(message = '') {
   const output = byId('collection-error');
