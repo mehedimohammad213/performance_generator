@@ -1,16 +1,19 @@
-// Builds a PDF run report with no dependencies. Text uses the built-in Helvetica
-// fonts and the latency chart is drawn as vector graphics.
+// Builds the downloadable summary using the PDF standard fonts.
 
 const PAGE = { width: 595, height: 842, margin: 40 };
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 const FOOTER_TOP = PAGE.height - 42;
-const NAVY = '#0B3A66';
+const NAVY = '#18354b';
 const ACCENT = '#6A50DF';
-const INK = '#1f2340';
-const MUTED = '#626780';
-const RULE = '#dcdff0';
-const STRIPE = '#f6f6fc';
-const TONES = { passed: '#1a8a4a', failed: '#c62f3e', idle: '#7a7f99' };
+const INK = '#1d2932';
+const MUTED = '#4c5964';
+const RULE = '#d5dde3';
+const STRIPE = '#f2f5f7';
+const OUTCOMES = {
+  passed: { label: 'PASSED', message: 'The test met its requirements.', color: '#236044', fill: '#edf5ef' },
+  failed: { label: 'FAILED', message: 'The test missed one or more requirements.', color: '#9d3036', fill: '#fcf1f0' },
+  error: { label: 'INCOMPLETE', message: 'The test could not finish. The report shows the results available so far.', color: '#775416', fill: '#fbf4e7' },
+};
 
 // Helvetica advance widths for ASCII 32-126 (units per 1000 em).
 const WIDTHS = [
@@ -27,42 +30,7 @@ const REPLACEMENTS = {
   '‘': "'", '’': "'", '“': '"', '”': '"', '…': '...', '\u00a0': ' ',
 };
 
-const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-
-export function collectChecks(node, list = []) {
-  if (!node || typeof node !== 'object') return list;
-  const checks = node.checks;
-  if (Array.isArray(checks)) list.push(...checks);
-  else if (checks && typeof checks === 'object') list.push(...Object.values(checks));
-  const groups = node.groups;
-  if (Array.isArray(groups)) for (const group of groups) collectChecks(group, list);
-  else if (groups && typeof groups === 'object') for (const group of Object.values(groups)) collectChecks(group, list);
-  return list;
-}
-
-export function checkOutcome(check) {
-  const passes = Number(check.passes ?? check.passes_count ?? 0);
-  const fails = Number(check.fails ?? check.fails_count ?? 0);
-  if (fails > 0) return { label: 'Fail', tone: 'failed', passes, fails };
-  if (passes > 0) return { label: 'Pass', tone: 'passed', passes, fails };
-  return { label: 'Skipped', tone: 'idle', passes, fails };
-}
-
-export function checkReason(name, outcome) {
-  if (outcome.tone === 'passed') return '';
-  if (outcome.tone === 'idle') {
-    return 'This check never ran. An earlier step likely failed and stopped the workflow.';
-  }
-  if (/runtime error$/i.test(name)) {
-    return 'The step threw a runtime error (template, network, adapter, or browser action).';
-  }
-  if (/assertion\s+\d+$/i.test(name)) return 'An expect assertion did not match the response.';
-  if (/sampled\s+/i.test(name)) return 'A sampled metric path was missing or not numeric.';
-  if (/succeeded$/i.test(name)) {
-    return 'The step returned ok: false (unexpected status, timeout, or protocol failure).';
-  }
-  return 'Check failed during the run.';
-}
+const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 
 function clean(text) {
   return String(text ?? '').replace(/[^\x20-\x7e\n]/g, (char) => REPLACEMENTS[char] ?? '?');
@@ -79,33 +47,6 @@ function textWidth(text, size, bold = false) {
     total += WIDTHS[code - 32] ?? 556;
   }
   return total * size / 1000 * (bold ? 1.07 : 1);
-}
-
-function wrap(text, width, size, bold = false) {
-  const lines = [];
-  for (const paragraph of clean(text).split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      let piece = word;
-      // Break words that cannot fit on a line, such as long URLs.
-      while (textWidth(piece, size, bold) > width) {
-        let cut = piece.length - 1;
-        while (cut > 1 && textWidth(piece.slice(0, cut), size, bold) > width) cut--;
-        if (line) { lines.push(line); line = ''; }
-        lines.push(piece.slice(0, cut));
-        piece = piece.slice(cut);
-      }
-      const candidate = line ? line + ' ' + piece : piece;
-      if (line && textWidth(candidate, size, bold) > width) {
-        lines.push(line);
-        line = piece;
-      } else {
-        line = candidate;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
 }
 
 function rgb(hex) {
@@ -138,416 +79,156 @@ class Page {
   }
 }
 
-class Document {
-  constructor() {
-    this.pages = [];
-    this.y = 0;
-    this.addPage();
-  }
-
-  get page() { return this.pages.at(-1); }
-
-  addPage() {
-    this.pages.push(new Page());
-    this.y = PAGE.margin;
-    if (this.pages.length > 1) {
-      this.page.rect(0, 0, PAGE.width, 6, NAVY);
-      this.y = PAGE.margin + 4;
-    }
-  }
-
-  ensure(height) {
-    if (this.y + height > FOOTER_TOP - 8) this.addPage();
-  }
-
-  heading(title, needed = 54) {
-    this.ensure(needed);
-    this.y += 16;
-    this.page.text(title, PAGE.margin, this.y, { size: 13, bold: true, color: NAVY });
-    this.y += 6;
-    this.page.line(PAGE.margin, this.y, PAGE.margin + CONTENT_WIDTH, this.y, RULE, 1);
-    this.y += 8;
-  }
-
-  paragraph(text, { size = 9.5, color = INK, bold = false } = {}) {
-    const lines = wrap(text, CONTENT_WIDTH, size, bold);
-    for (const line of lines) {
-      this.ensure(size + 5);
-      this.y += size + 3;
-      this.page.text(line, PAGE.margin, this.y, { size, color, bold });
-    }
-    this.y += 4;
-  }
-
-  badge(label, tone, x, top, size = 7.5) {
-    const width = textWidth(label, size, true) + 12;
-    this.page.rect(x, top, width, size + 7, TONES[tone] ?? TONES.idle);
-    this.page.text(label, x + width / 2, top + size + 2.5, { size, bold: true, color: '#ffffff', align: 'center' });
-    return width;
-  }
-
-  keyValues(rows) {
-    const labelWidth = 130;
-    rows.forEach(([label, value], index) => {
-      const lines = wrap(value, CONTENT_WIDTH - labelWidth - 16, 9.5);
-      const height = lines.length * 13 + 8;
-      this.ensure(height);
-      if (index % 2 === 0) this.page.rect(PAGE.margin, this.y, CONTENT_WIDTH, height, STRIPE);
-      this.page.text(label, PAGE.margin + 8, this.y + 14, { size: 9, color: MUTED, bold: true });
-      lines.forEach((line, i) => {
-        this.page.text(line, PAGE.margin + labelWidth + 8, this.y + 14 + i * 13, { size: 9.5 });
-      });
-      this.y += height;
-    });
-    this.y += 6;
-  }
-
-  table(columns, rows) {
-    const pad = 6;
-    const total = columns.reduce((sum, column) => sum + column.width, 0);
-    const scale = CONTENT_WIDTH / total;
-    const widths = columns.map((column) => column.width * scale);
-    const drawHeader = () => {
-      this.ensure(28);
-      this.page.rect(PAGE.margin, this.y, CONTENT_WIDTH, 20, NAVY);
-      let x = PAGE.margin;
-      columns.forEach((column, i) => {
-        const at = column.align === 'right' ? x + widths[i] - pad : x + pad;
-        this.page.text(column.title, at, this.y + 13.5, { size: 8.5, bold: true, color: '#ffffff', align: column.align });
-        x += widths[i];
-      });
-      this.y += 20;
-    };
-    drawHeader();
-    rows.forEach((row, index) => {
-      const cells = row.map((cell, i) => {
-        if (cell && typeof cell === 'object') return { badge: cell };
-        return { lines: wrap(cell, widths[i] - pad * 2, 9) };
-      });
-      const lineCount = Math.max(1, ...cells.map((cell) => cell.lines?.length ?? 1));
-      const height = lineCount * 12 + 8;
-      if (this.y + height > FOOTER_TOP - 8) {
-        this.addPage();
-        drawHeader();
-      }
-      if (index % 2 === 0) this.page.rect(PAGE.margin, this.y, CONTENT_WIDTH, height, STRIPE);
-      let x = PAGE.margin;
-      cells.forEach((cell, i) => {
-        if (cell.badge) {
-          const label = clean(cell.badge.label);
-          const w = textWidth(label, 7.5, true) + 12;
-          const left = columns[i].align === 'right' ? x + widths[i] - pad - w : x + pad;
-          this.badge(label, cell.badge.tone, left, this.y + (height - 14.5) / 2);
-        } else {
-          cell.lines.forEach((line, n) => {
-            const at = columns[i].align === 'right' ? x + widths[i] - pad : x + pad;
-            this.page.text(line, at, this.y + 13 + n * 12, { size: 9, align: columns[i].align });
-          });
-        }
-        x += widths[i];
-      });
-      this.y += height;
-    });
-    this.page.line(PAGE.margin, this.y, PAGE.margin + CONTENT_WIDTH, this.y, RULE, 0.75);
-    this.y += 8;
-  }
-
-  cards(items) {
-    const gap = 10;
-    const width = (CONTENT_WIDTH - gap * (items.length - 1)) / items.length;
-    this.ensure(62);
-    items.forEach((item, index) => {
-      const x = PAGE.margin + index * (width + gap);
-      this.page.rect(x, this.y, width, 54, '#f0eefc');
-      this.page.rect(x, this.y, 3, 54, ACCENT);
-      this.page.text(item.label, x + 12, this.y + 15, { size: 8, color: MUTED, bold: true });
-      this.page.text(item.value, x + 12, this.y + 36, { size: 15, bold: true, color: NAVY });
-      this.page.text(item.note ?? '', x + 12, this.y + 48, { size: 7.5, color: MUTED });
-    });
-    this.y += 62;
-  }
-
-  chart(samples) {
-    const height = 170;
-    this.ensure(height + 10);
-    const top = this.y;
-    const left = PAGE.margin + 50;
-    const right = PAGE.margin + CONTENT_WIDTH - 12;
-    const plotTop = top + 10;
-    const plotBottom = top + height - 24;
-    this.page.rect(PAGE.margin, top, CONTENT_WIDTH, height, '#fcfcff');
-    if (!samples.length) {
-      this.page.text('No latency samples were recorded for this run.', PAGE.margin + CONTENT_WIDTH / 2,
-        top + height / 2, { size: 10, color: MUTED, align: 'center' });
-      this.y += height + 8;
-      return;
-    }
-    const maximum = Math.max(...samples.map((point) => point.average), 1);
-    const magnitude = 10 ** Math.floor(Math.log10(maximum));
-    const ceiling = Math.ceil(maximum / magnitude) * magnitude;
-    const range = Math.max(1, samples.at(-1).time);
-    const x = (point) => samples.length === 1 ? (left + right) / 2 : left + point.time / range * (right - left);
-    const y = (point) => plotBottom - point.average / ceiling * (plotBottom - plotTop);
-    for (let mark = 0; mark <= 4; mark++) {
-      const at = plotTop + (plotBottom - plotTop) * mark / 4;
-      this.page.line(left, at, right, at, '#e3e4f1', 0.6);
-      this.page.text(numberFormat.format(ceiling * (4 - mark) / 4) + ' ms', left - 6, at + 3,
-        { size: 7.5, color: MUTED, align: 'right' });
-    }
-    this.page.text('0 s', left, plotBottom + 14, { size: 7.5, color: MUTED });
-    this.page.text(numberFormat.format(range) + ' s', right, plotBottom + 14, { size: 7.5, color: MUTED, align: 'right' });
-    this.page.text('Elapsed time', (left + right) / 2, plotBottom + 14, { size: 7.5, color: MUTED, align: 'center' });
-    if (samples.length > 1) {
-      const area = ['q', rgb('#e4def9') + ' rg', num(x(samples[0])) + ' ' + num(PAGE.height - plotBottom) + ' m'];
-      for (const point of samples) area.push(num(x(point)) + ' ' + num(PAGE.height - y(point)) + ' l');
-      area.push(num(x(samples.at(-1))) + ' ' + num(PAGE.height - plotBottom) + ' l f', 'Q');
-      this.page.ops.push(area.join(' '));
-      const path = [rgb(ACCENT) + ' RG 1.6 w', num(x(samples[0])) + ' ' + num(PAGE.height - y(samples[0])) + ' m'];
-      for (const point of samples.slice(1)) path.push(num(x(point)) + ' ' + num(PAGE.height - y(point)) + ' l');
-      path.push('S');
-      this.page.ops.push(path.join(' '));
-    }
-    for (const point of samples.length > 24 ? [samples.at(-1)] : samples) {
-      this.page.rect(x(point) - 2, y(point) - 2, 4, 4, ACCENT);
-    }
-    this.y += height + 8;
-  }
-}
+const TEST_TYPES = {
+  smoke: 'Basic check',
+  load: 'Normal traffic',
+  stress: 'Heavy traffic',
+  spike: 'Sudden traffic increase',
+  soak: 'Extended traffic',
+  breakpoint: 'Capacity limit',
+};
 
 function formatNumber(value, unit = '') {
-  return Number.isFinite(value) ? numberFormat.format(value) + unit : '-';
-}
-
-function formatBytes(value) {
-  if (!Number.isFinite(value)) return '-';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let amount = value;
-  let unit = 0;
-  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
-  return numberFormat.format(amount) + ' ' + units[unit];
+  return Number.isFinite(value) ? numberFormat.format(value) + unit : 'Unavailable';
 }
 
 function formatTimestamp(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' +
-    pad(date.getHours()) + ':' + pad(date.getMinutes());
+  const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(date);
+  const time = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' }).format(date);
+  return day + ', ' + time;
 }
 
-function verdict(result) {
-  if (result.status === 'passed') return { label: 'PASSED', tone: 'passed' };
-  if (result.status === 'failed') return { label: 'FAILED', tone: 'failed' };
-  return { label: 'RUN ERROR', tone: 'idle' };
+function fit(value, width, size, bold = false) {
+  const text = clean(value).replace(/\s+/g, ' ').trim();
+  if (textWidth(text, size, bold) <= width) return text;
+  let end = 0;
+  while (textWidth(text.slice(0, end + 1) + '...', size, bold) <= width) end++;
+  return text.slice(0, end).trimEnd() + '...';
 }
 
-function summarize(result, settings, metrics) {
-  const p95 = metrics.http_req_duration?.['p(95)'];
-  const failures = metrics.perf_transaction_failed?.rate;
-  const requests = metrics.http_reqs?.count;
-  const parts = [];
-  if (requests !== undefined) {
-    parts.push('The ' + result.profile + ' test sent ' + formatNumber(requests) + ' ' + result.method +
-      ' requests to ' + result.target + ' over ' + formatNumber(result.report.durationMs / 1000, ' s') + '.');
+function systemName(result) {
+  const target = result.target || 'Unavailable';
+  if (result.requests || !/^https?:\/\//i.test(target)) return target;
+  return URL.canParse(target) ? new URL(target).host : target;
+}
+
+function failedRequests(result) {
+  const byStep = new Map((result.requests ?? []).map((request) => [request.step, request.name || request.path]));
+  const byScenario = new Map((result.routes ?? []).map((route) => [route.scenario, route.path]));
+  const counts = new Map();
+  for (const user of result.virtualUsers ?? []) {
+    for (const request of user.requests ?? []) {
+      if (!(request.fails > 0)) continue;
+      const key = JSON.stringify([request.scenario, request.step]);
+      const name = byStep.get(request.step) || byScenario.get(request.scenario) || 'Other request';
+      const count = counts.get(key)?.count ?? 0;
+      counts.set(key, { name, count: count + request.fails });
+    }
   }
-  if (Number.isFinite(p95)) {
-    parts.push('P95 latency was ' + formatNumber(p95, ' ms') + ' against a limit of ' +
-      formatNumber(settings.p95, ' ms') + ' (' + (p95 <= settings.p95 ? 'within' : 'over') + ' the limit).');
-  }
-  if (Number.isFinite(failures)) {
-    parts.push('The transaction failure rate was ' + formatNumber(failures * 100, '%') + ' against a maximum of ' +
-      formatNumber(settings.errorRate, '%') + '.');
-  }
-  const failed = result.report.thresholdFailures ?? [];
-  parts.push(failed.length
-    ? failed.length + ' threshold' + (failed.length === 1 ? '' : 's') + ' failed.'
-    : 'All thresholds passed.');
-  return parts.join(' ');
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export function buildReportPdf(result, settings, now = new Date()) {
-  const report = result.report;
-  const metrics = report.metrics ?? {};
-  const doc = new Document();
-  const { page } = doc;
-  const state = verdict(result);
+  const metrics = result.report.metrics ?? {};
+  const timeLimit = Number(settings.p95 ?? NaN);
+  const failureLimit = Number(settings.errorRate ?? NaN);
+  const page = new Page();
+  const left = PAGE.margin;
+  const right = PAGE.width - left;
+  const section = (title, y) => page.text(title, left, y, { size: 13, bold: true, color: NAVY });
+  const caption = (text, y) => page.text(text, left, y, { size: 9, color: MUTED });
+  const rule = (y) => page.line(left, y, right, y, RULE, 0.75);
+  const status = Object.hasOwn(OUTCOMES, result.status) ? OUTCOMES[result.status] : OUTCOMES.error;
 
-  page.rect(0, 0, PAGE.width, 92, NAVY);
-  page.rect(0, 92, PAGE.width, 4, ACCENT);
-  page.text('ERA InfoTech', PAGE.margin, 38, { size: 11, bold: true, color: '#b9c9e6' });
-  page.text('API Performance Test Report', PAGE.margin, 64, { size: 22, bold: true, color: '#ffffff' });
-  page.text('Generated ' + formatTimestamp(now), PAGE.margin, 82, { size: 8.5, color: '#b9c9e6' });
-  const badgeWidth = textWidth(state.label, 11, true) + 24;
-  page.rect(PAGE.width - PAGE.margin - badgeWidth, 36, badgeWidth, 26, TONES[state.tone]);
-  page.text(state.label, PAGE.width - PAGE.margin - badgeWidth / 2, 54, { size: 11, bold: true, color: '#ffffff', align: 'center' });
-  doc.y = 100;
+  page.rect(left, 40, CONTENT_WIDTH, 3, NAVY);
+  page.text('ERA InfoTech', left, 64, { size: 11, bold: true, color: NAVY });
+  page.text('System Performance Report', left, 97, { size: 25, bold: true, color: NAVY });
+  caption('Downloaded ' + formatTimestamp(now), 118);
 
-  doc.heading('Summary');
-  doc.paragraph(summarize(result, settings, metrics));
+  page.rect(left, 140, CONTENT_WIDTH, 61, status.fill);
+  page.rect(left, 140, 3, 61, status.color);
+  page.text('Overall result', left + 14, 161, { size: 10, bold: true, color: NAVY });
+  page.text(status.label, right - 14, 161, { size: 11, bold: true, color: status.color, align: 'right' });
+  page.text(status.message, left + 14, 182, { size: 10.5 });
 
-  doc.heading('Test overview');
-  doc.keyValues([
-    ['Target', result.target ?? '-'],
-    ['HTTP method', result.method ?? '-'],
-    ['Load profile', result.profile ?? '-'],
-    ['Case', report.case ?? '-'],
-    ['Duration', formatNumber(report.durationMs / 1000, ' s')],
-    ['Peak virtual users', formatNumber(settings.users)],
-    ['Scenarios', (report.scenarios ?? []).join(', ') || '-'],
-  ]);
-
-  doc.heading('Key results');
-  const throughput = metrics.http_reqs;
-  const duration = metrics.http_req_duration ?? {};
-  const resources = result.resources;
-  doc.cards([
-    { label: 'REQUESTS', value: formatNumber(throughput?.count), note: 'Total sent' },
-    { label: 'AVG RESPONSE', value: formatNumber(duration.avg, ' ms'), note: 'Mean request time' },
-    { label: 'P95 LATENCY', value: formatNumber(duration['p(95)'], ' ms'), note: 'HTTP request duration' },
-    {
-      label: 'FAILURE RATE',
-      value: Number.isFinite(metrics.perf_transaction_failed?.rate)
-        ? formatNumber(metrics.perf_transaction_failed.rate * 100, '%') : '-',
-      note: 'Failed transactions',
-    },
-    {
-      label: 'CPU PEAK',
-      value: Number.isFinite(resources?.cpuPercent) ? formatNumber(resources.cpuPercent, '%') : '-',
-      note: Number.isFinite(resources?.cpuAveragePercent)
-        ? 'avg ' + formatNumber(resources.cpuAveragePercent, '%')
-        : 'Host during run',
-    },
-    {
-      label: 'MEMORY',
-      value: formatBytes(resources?.memoryUsedBytes),
-      note: Number.isFinite(resources?.runnerMemoryBytes)
-        ? 'runner ' + formatBytes(resources.runnerMemoryBytes)
-        : 'Host used during run',
-    },
-  ]);
-
-  doc.heading('Pass criteria and thresholds');
-  const p95 = metrics.http_req_duration?.['p(95)'];
-  const failureRate = metrics.perf_transaction_failed?.rate;
-  const verdictOf = (ok) => ok === null ? { label: 'NO SAMPLES', tone: 'idle' }
-    : { label: ok ? 'PASS' : 'FAIL', tone: ok ? 'passed' : 'failed' };
-  doc.table(
-    [
-      { title: 'Criterion', width: 230 },
-      { title: 'Limit', width: 90, align: 'right' },
-      { title: 'Measured', width: 90, align: 'right' },
-      { title: 'Result', width: 105 },
-    ],
-    [
-      ['P95 latency', formatNumber(settings.p95, ' ms'), formatNumber(p95, ' ms'),
-        verdictOf(Number.isFinite(p95) ? p95 <= settings.p95 : null)],
-      ['Failure rate', formatNumber(settings.errorRate, '%'),
-        Number.isFinite(failureRate) ? formatNumber(failureRate * 100, '%') : '-',
-        verdictOf(Number.isFinite(failureRate) ? failureRate <= settings.errorRate / 100 : null)],
-      [result.requests ? 'Successful collection iterations' : 'Successful requests', 'at least 1',
-        formatNumber(metrics.perf_transaction_successes?.count ?? 0),
-        verdictOf((metrics.perf_transaction_successes?.count ?? 0) > 0)],
-      ['Expected HTTP status', result.requests ? '200-399' : formatNumber(settings.status), '-', { label: 'CONFIGURED', tone: 'idle' }],
-    ],
-  );
-  const failures = report.thresholdFailures ?? [];
-  doc.paragraph(failures.length
-    ? 'Threshold failures: ' + failures.join('; ')
-    : 'No k6 threshold failures were recorded.', { size: 9, color: failures.length ? TONES.failed : MUTED });
-
-  if (result.routes?.length) {
-    doc.heading('Traffic distribution');
-    doc.table(
-      [
-        { title: 'Route', width: 300 },
-        { title: 'Weight', width: 80, align: 'right' },
-        { title: 'Peak VUs', width: 90, align: 'right' },
-      ],
-      result.routes.map((route) => [route.method ? route.method + ' ' + route.path : route.path,
-        formatNumber(route.weight, '%'), formatNumber(route.vus)]),
-    );
-  }
-  if (result.requests?.length) {
-    doc.heading('Collection requests');
-    doc.table(
-      [
-        { title: 'Method', width: 65 },
-        { title: 'Request', width: 200 },
-        { title: 'Route', width: 205 },
-      ],
-      result.requests.map(({ method, name, origin, path }) => [method, name, origin + path]),
-    );
-  }
-
-  doc.heading('Latency over time', 210);
-  doc.chart(result.samples ?? []);
-
-  doc.heading('Latency and throughput detail');
-  const latency = metrics.http_req_duration ?? {};
-  doc.table(
-    [
-      { title: 'Metric', width: 280 },
-      { title: 'Value', width: 160, align: 'right' },
-    ],
-    [
-      ['Minimum latency', formatNumber(latency.min, ' ms')],
-      ['Average latency', formatNumber(latency.avg, ' ms')],
-      ['Median latency', formatNumber(latency.med, ' ms')],
-      ['P90 latency', formatNumber(latency['p(90)'], ' ms')],
-      ['P95 latency', formatNumber(latency['p(95)'], ' ms')],
-      ['Maximum latency', formatNumber(latency.max, ' ms')],
-      ['Total requests', formatNumber(metrics.http_reqs?.count)],
-      ['Request rate', formatNumber(metrics.http_reqs?.rate, ' /s')],
-      ['Iterations completed', formatNumber(metrics.iterations?.count)],
-      ['Transaction failures', Number.isFinite(failureRate) ? formatNumber(failureRate * 100, '%') : '-'],
-      ['Step failures', Number.isFinite(metrics.perf_step_failed?.rate)
-        ? formatNumber(metrics.perf_step_failed.rate * 100, '%') : '-'],
-      ['Data received', formatBytes(metrics.data_received?.count)],
-      ['Data sent', formatBytes(metrics.data_sent?.count)],
-      ['CPU peak', Number.isFinite(resources?.cpuPercent) ? formatNumber(resources.cpuPercent, '%') : '-'],
-      ['CPU average', Number.isFinite(resources?.cpuAveragePercent) ? formatNumber(resources.cpuAveragePercent, '%') : '-'],
-      ['Host memory used', formatBytes(resources?.memoryUsedBytes)],
-      ['Host memory total', formatBytes(resources?.memoryTotalBytes)],
-      ['Runner memory', formatBytes(resources?.runnerMemoryBytes)],
-    ],
-  );
-
-  const checks = collectChecks(report.checks);
-  doc.heading('Step checks');
-  if (checks.length) {
-    doc.table(
-      [
-        { title: 'Check', width: 270 },
-        { title: 'Passes', width: 60, align: 'right' },
-        { title: 'Fails', width: 60, align: 'right' },
-        { title: 'Result', width: 80 },
-      ],
-      checks.map((check) => {
-        const outcome = checkOutcome(check);
-        return [check.name || check.path || 'Unnamed check', formatNumber(outcome.passes), formatNumber(outcome.fails),
-          { label: outcome.label.toUpperCase(), tone: outcome.tone }];
-      }),
-    );
-    for (const check of checks) {
-      const outcome = checkOutcome(check);
-      const reason = checkReason(check.name || '', outcome);
-      if (reason) doc.paragraph((check.name || 'Check') + ': ' + reason, { size: 9, color: TONES[outcome.tone] });
-    }
-  } else {
-    doc.paragraph('No step checks were recorded for this run.', { color: MUTED });
-  }
-
-  if (result.requestIssues?.length) {
-    doc.heading('Request notes');
-    for (const issue of result.requestIssues) doc.paragraph(issue, { size: 9 });
-  }
-
-  const total = doc.pages.length;
-  doc.pages.forEach((current, index) => {
-    current.line(PAGE.margin, FOOTER_TOP, PAGE.width - PAGE.margin, FOOTER_TOP, RULE, 0.75);
-    current.text('ERA InfoTech - API Performance Test Report', PAGE.margin, FOOTER_TOP + 16, { size: 8, color: MUTED });
-    current.text('Page ' + (index + 1) + ' of ' + total, PAGE.width - PAGE.margin, FOOTER_TOP + 16,
-      { size: 8, color: MUTED, align: 'right' });
+  section('Test details', 231);
+  const details = [
+    ['System tested', systemName(result)],
+    ['Test type', TEST_TYPES[result.profile] ?? 'Performance test'],
+    ['Test duration', formatNumber(result.report.durationMs / 1000, ' seconds')],
+    ['Planned test users', formatNumber(Number(settings.users ?? NaN))],
+  ];
+  details.forEach(([label, value], index) => {
+    const y = 241 + index * 24;
+    rule(y);
+    page.text(label, left, y + 16, { size: 10, color: MUTED });
+    page.text(fit(value, CONTENT_WIDTH - 152, 10.5, true), right, y + 16, { size: 10.5, bold: true, align: 'right' });
   });
-  return assemble(doc.pages);
+  rule(337);
+
+  const requests = metrics.http_reqs?.count;
+  const response = metrics.http_req_duration;
+  section('Results at a glance', 367);
+  page.rect(left, 378, CONTENT_WIDTH, 52, STRIPE);
+  page.text('Requests sent', left + 12, 396, { size: 9, color: MUTED });
+  page.text(formatNumber(requests), left + 12, 417, { size: 14, bold: true, color: NAVY });
+  const averageX = left + CONTENT_WIDTH / 2 + 12;
+  page.text('Average response time', averageX, 396, { size: 9, color: MUTED });
+  page.text(formatNumber(requests === 0 ? undefined : (response?.avg ?? NaN) / 1000, ' seconds'), averageX, 417,
+    { size: 14, bold: true, color: NAVY });
+
+  section('How the results compare with targets', 461);
+  page.rect(left, 472, CONTENT_WIDTH, 25, STRIPE);
+  const valueRight = right - 106;
+  page.text('Measure', left + 8, 488, { size: 9, bold: true, color: NAVY });
+  page.text('Actual', valueRight - 95, 488, { size: 9, bold: true, color: NAVY, align: 'right' });
+  page.text('Target', valueRight, 488, { size: 9, bold: true, color: NAVY, align: 'right' });
+  page.text('Result', right - 8, 488, { size: 9, bold: true, color: NAVY, align: 'right' });
+  const responseTime = response?.['p(95)'] ?? NaN;
+  const failureShare = metrics.perf_transaction_failed?.rate ?? NaN;
+  const rows = [
+    ['Response time for 95% of requests', responseTime / 1000, timeLimit / 1000, ' seconds', responseTime <= timeLimit],
+    ['Share of test attempts that failed', failureShare * 100, failureLimit, '%', failureShare <= failureLimit / 100],
+  ];
+  rows.forEach(([label, measuredValue, target, unit, met], index) => {
+    const y = 497 + index * 26;
+    const actual = requests === 0 ? undefined : measuredValue;
+    const measured = Number.isFinite(actual) && Number.isFinite(target);
+    page.text(label, left + 8, y + 17, { size: 10 });
+    page.text(formatNumber(actual, unit), valueRight - 95, y + 17, { size: 10, align: 'right' });
+    page.text(Number.isFinite(target) ? 'Up to ' + formatNumber(target, unit) : 'Unavailable', valueRight, y + 17,
+      { size: 10, align: 'right' });
+    page.text(measured ? (met ? 'Met' : 'Missed') : 'Unavailable', right - 8, y + 17,
+      { size: 10, bold: true, color: measured ? (met ? OUTCOMES.passed.color : OUTCOMES.failed.color) : MUTED, align: 'right' });
+    rule(y + 26);
+  });
+  if (result.requests) caption('A test attempt can include several requests.', 565);
+
+  const failures = failedRequests(result);
+  const shown = failures.slice(0, 5);
+  let nextLine = 598;
+  if (shown.length) {
+    section('Most frequent request failures', nextLine);
+    page.text('Times failed', right, nextLine, { size: 9, bold: true, color: MUTED, align: 'right' });
+    nextLine += 8;
+    shown.forEach(({ name, count }) => {
+      rule(nextLine);
+      page.text(fit(name, CONTENT_WIDTH - 125, 10), left, nextLine + 14);
+      page.text(formatNumber(count), right, nextLine + 14, { align: 'right' });
+      nextLine += 20;
+    });
+    nextLine += 10;
+    if (failures.length > shown.length) {
+      caption(formatNumber(failures.length - shown.length) + ' other requests also failed.', nextLine);
+      nextLine += 17;
+    }
+  }
+  if (result.skipped?.length) caption(formatNumber(result.skipped.length) + ' selected requests were skipped.', nextLine);
+
+  rule(FOOTER_TOP);
+  caption('ERA InfoTech', FOOTER_TOP + 16);
+  page.text('Page 1 of 1', right, FOOTER_TOP + 16, { size: 9, color: MUTED, align: 'right' });
+  return assemble([page]);
 }
 
 function assemble(pages) {

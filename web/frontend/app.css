@@ -513,6 +513,7 @@ canvas { display: block; width: 100%; height: 100%; }
   color: var(--muted);
 }
 .drawer-head h2 { font-size: 18px; letter-spacing: -.03em; }
+.report-drawer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .drawer-tabs {
   display: flex;
   flex: none;

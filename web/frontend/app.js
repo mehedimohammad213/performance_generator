@@ -739,6 +739,7 @@ function virtualUserResults(users, { requests, routes }) {
 function renderReport() {
   const content = byId('report-content');
   reportJsonTab.disabled = !result?.report;
+  byId('download-report-pdf').disabled = !result?.report;
   content.replaceChildren();
   if (!result?.report) {
     setReportTab(false);
@@ -1079,13 +1080,16 @@ function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-byId('download-pdf').addEventListener('click', () => {
+function downloadReportPdf() {
   if (!result?.report || !resultSettings) return;
   const now = new Date();
   const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-');
   saveBlob(new Blob([buildReportPdf(result, resultSettings, now)], { type: 'application/pdf' }),
     'performance-report-' + stamp + '.pdf');
-});
+}
+
+byId('download-pdf').addEventListener('click', downloadReportPdf);
+byId('download-report-pdf').addEventListener('click', downloadReportPdf);
 byId('open-report').addEventListener('click', () => {
   renderReport();
   setDrawer(true);
