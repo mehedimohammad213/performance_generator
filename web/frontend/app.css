@@ -717,7 +717,16 @@ body.prompt-open { overflow: hidden; }
 }
 .collection-drawer,
 .modal-drawer { width: min(680px, 100vw); }
-.collection-body > .help { margin-top: 14px; }
+.collection-body { display: flex; flex-direction: column; overflow: hidden; }
+.collection-controls { min-height: 0; overflow: auto; }
+.collection-controls:has(#collection-requests[hidden]) + .collection-table { display: none; }
+.collection-body > .collection-table {
+  flex: 1 0 min(8rem, 50%);
+  min-height: 0;
+  overflow: auto;
+}
+.collection-body .collection-table th { position: sticky; top: 0; z-index: 1; }
+.collection-controls > .help { margin-top: 14px; }
 .collection-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px; }
 .collection-files input { padding: 7px; }
 .collection-body fieldset fieldset { margin-top: 18px; }

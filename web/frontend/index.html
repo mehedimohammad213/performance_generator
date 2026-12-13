@@ -218,57 +218,59 @@
         </button>
       </div>
       <div class="drawer-body collection-body">
-        <fieldset id="collection-settings">
-          <div class="collection-files">
-            <div>
-              <label for="collection-file">Postman collection</label>
-              <input id="collection-file" type="file" accept=".json,application/json">
+        <div class="collection-controls">
+          <fieldset id="collection-settings">
+            <div class="collection-files">
+              <div>
+                <label for="collection-file">Postman collection</label>
+                <input id="collection-file" type="file" accept=".json,application/json">
+              </div>
+              <div>
+                <label for="collection-environment">Postman environment <span class="muted">Optional</span></label>
+                <input id="collection-environment" type="file" accept=".json,application/json">
+              </div>
             </div>
-            <div>
-              <label for="collection-environment">Postman environment <span class="muted">Optional</span></label>
-              <input id="collection-environment" type="file" accept=".json,application/json">
-            </div>
-          </div>
-          <fieldset id="collection-methods" hidden>
-            <legend>HTTP methods</legend>
-            <div id="method-options" class="method-options"></div>
-            <label class="collection-weight-toggle">
-              <input id="collection-weighted" type="checkbox" aria-controls="collection-weight-settings">
-              Set k6 traffic percentages
-            </label>
-            <div id="collection-weight-settings" hidden>
-              <p class="help" id="collection-weight-help">Edit any percentage. The other methods adjust to keep the total at 100%. Each selected method gets at least 1%.</p>
-              <div id="collection-weights" class="collection-weights"></div>
-              <p class="help" id="collection-weight-summary" aria-live="polite"></p>
-            </div>
+            <fieldset id="collection-methods" hidden>
+              <legend>HTTP methods</legend>
+              <div id="method-options" class="method-options"></div>
+              <label class="collection-weight-toggle">
+                <input id="collection-weighted" type="checkbox" aria-controls="collection-weight-settings">
+                Set k6 traffic percentages
+              </label>
+              <div id="collection-weight-settings" hidden>
+                <p class="help" id="collection-weight-help">Edit any percentage. The other methods adjust to keep the total at 100%. Each selected method gets at least 1%.</p>
+                <div id="collection-weights" class="collection-weights"></div>
+                <p class="help" id="collection-weight-summary" aria-live="polite"></p>
+              </div>
+            </fieldset>
           </fieldset>
-        </fieldset>
-        <p id="collection-error" class="field-error" role="alert" hidden></p>
-        <p id="collection-empty" class="help">Choose a Postman collection JSON export to load its URLs and routes.</p>
-        <div id="collection-requests" hidden>
-          <p id="collection-target" class="help" role="status"></p>
-          <div class="collection-toolbar">
-            <p id="selection-summary" class="help" aria-live="polite"></p>
-            <button id="collection-k6" class="secondary" type="button" disabled>Use all in k6</button>
-            <button id="collection-run" class="primary" type="button" disabled>Run selected requests</button>
+          <p id="collection-error" class="field-error" role="alert" hidden></p>
+          <p id="collection-empty" class="help">Choose a Postman collection JSON export to load its URLs and routes.</p>
+          <div id="collection-requests" hidden>
+            <p id="collection-target" class="help" role="status"></p>
+            <div class="collection-toolbar">
+              <p id="selection-summary" class="help" aria-live="polite"></p>
+              <button id="collection-k6" class="secondary" type="button" disabled>Use all in k6</button>
+              <button id="collection-run" class="primary" type="button" disabled>Run selected requests</button>
+            </div>
+            <p class="help">Include any setup or cleanup requests your tests depend on.</p>
+            <div class="collection-progress" id="collection-progress" hidden>
+              <progress id="collection-meter" aria-label="Requests completed"></progress>
+              <p id="collection-status" class="help" role="status"></p>
+            </div>
           </div>
-          <p class="help">Include any setup or cleanup requests your tests depend on.</p>
-          <div class="collection-progress" id="collection-progress" hidden>
-            <progress id="collection-meter" aria-label="Requests completed"></progress>
-            <p id="collection-status" class="help" role="status"></p>
-          </div>
-          <div class="collection-table">
-            <table aria-label="Collection requests and results">
-              <thead>
-                <tr>
-                  <th scope="col"><input id="select-matching" type="checkbox" aria-label="Select all matching requests"></th>
-                  <th scope="col">Method</th><th scope="col">Request and route</th>
-                  <th scope="col">HTTP</th><th scope="col">Time</th><th scope="col">Size</th><th scope="col">Result</th>
-                </tr>
-              </thead>
-              <tbody id="collection-rows"></tbody>
-            </table>
-          </div>
+        </div>
+        <div class="collection-table" role="region" aria-label="Scrollable collection requests" tabindex="0">
+          <table aria-label="Collection requests and results">
+            <thead>
+              <tr>
+                <th scope="col"><input id="select-matching" type="checkbox" aria-label="Select all matching requests"></th>
+                <th scope="col">Method</th><th scope="col">Request and route</th>
+                <th scope="col">HTTP</th><th scope="col">Time</th><th scope="col">Size</th><th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody id="collection-rows"></tbody>
+          </table>
         </div>
       </div>
     </dialog>
