@@ -615,10 +615,14 @@ function primaryHttpStatus(outcomes = []) {
 }
 
 function vuRequestTable(user, byStep, byScenario) {
+  const label = 'VU ' + user.vu + ' request results';
   const wrap = document.createElement('div');
   wrap.className = 'collection-table vu-table';
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', label);
+  wrap.tabIndex = 0;
   const table = document.createElement('table');
-  table.setAttribute('aria-label', 'VU ' + user.vu + ' request results');
+  table.setAttribute('aria-label', label);
   const head = document.createElement('thead');
   const headRow = document.createElement('tr');
   for (const label of ['Method', 'Request and route', 'HTTP', 'Time', 'Size', 'Result']) {
